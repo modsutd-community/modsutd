@@ -58,35 +58,47 @@
   "grading": {
     "components": [
       {
-        "name": "Class participation (attendance, worksheets, short in-class presentations, and guest speakers feedback etc.)",
-        "percentage": 10
+        "name": "Class engagement (attendance, clicker questions, worksheets etc)",
+        "percentage": 6
       },
       {
-        "name": "Quiz-1",
+        "name": "Guest lecture attendance and feedback",
+        "percentage": 3
+      },
+      {
+        "name": "Co-think with AI workshops",
+        "percentage": 6
+      },
+      {
+        "name": "Quiz-1 (cheat sheet allowed)",
         "percentage": 20
       },
       {
-        "name": "Quiz-2",
+        "name": "Quiz-2 (cheat sheet allowed)",
         "percentage": 20
       },
       {
-        "name": "Project deliverable I: Presentation of the need statement and possible solutions",
-        "percentage": 10
-      },
-      {
-        "name": "Project deliverable II: Presentation of prototype evolution and testing plan",
-        "percentage": 10
-      },
-      {
-        "name": "Project deliverable III: Poster and propotypes",
-        "percentage": 15
-      },
-      {
-        "name": "Project deliverable IV: Shark Tank Pitch with Video",
+        "name": "Project deliverable I: need specification",
         "percentage": 5
       },
       {
-        "name": "Peer review (Week 8 and 13)",
+        "name": "Project deliverable II: ideation process and low fidelity prototypes",
+        "percentage": 5
+      },
+      {
+        "name": "Project deliverable III: prototype evolution and validation plan",
+        "percentage": 5
+      },
+      {
+        "name": "Project deliverable IV: validation results",
+        "percentage": 5
+      },
+      {
+        "name": "Project deliverable V: final poster presentation, prototypes showcase",
+        "percentage": 15
+      },
+      {
+        "name": "Peer reviews of team contribution",
         "percentage": 10
       }
     ],
