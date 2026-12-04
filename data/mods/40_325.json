@@ -1,0 +1,21 @@
+{
+  "code": "40.325",
+  "name": "Heuristic Methods for Optimisation",
+  "description": "This course introduces metaheuristic and surrogate optimisation algorithms, which are artificial intelligence search methods used to find approximate solutions to complex, high dimensional optimisation problems, potentially under incomplete information and limited computational resources. The course covers both foundational and advanced metaheuristic methods, including simulated annealing, tabu search, genetic algorithms, particle swarm optimisation, ant colony optimisation, differential evolution, and multiobjective methods. Students will learn to implement these algorithms in Python, analyse their performance, and apply them to real world engineering optimisation problems drawn from ESD domains such as logistics, supply chain, scheduling, and resource allocation. The course also introduces surrogate optimisation methods, including radial basis function approximation, Latin hypercube sampling, stochastic RBF algorithms, and parallel surrogate optimisation, which build computationally efficient approximations of expensive objective functions to reduce evaluation costs. Students will develop the ability to compare algorithms empirically and to creatively modify existing algorithms for problem specific improvements.",
+  "credits": 12,
+  "department": "Engineering Systems and Design",
+  "pillar": "ESD",
+  "term": "7",
+  "prerequisites": [
+    "40.017",
+    "40.002"
+  ],
+  "corequisites": [],
+  "schedules": [],
+  "tags": [
+    "Term 7",
+    "Elective / Technical Elective",
+    "ESD"
+  ],
+  "sourceUrl": "https://www.sutd.edu.sg/course/40-325-heuristic-methods-for-optimisation/"
+}

@@ -1,0 +1,20 @@
+{
+  "code": "60.011",
+  "name": "Design X Sprint Studio",
+  "description": "The Design X Sprint Studio comprises four independent sprint studios delivered in one of the two formats depending on industry partners’ availability: Each sprint studio takes three weeks to complete for in-term delivery and one week for off-term delivery. The pedagogical approach, assessment methods, and learning and measurable outcomes are consistent across both formats of delivery. Each individual sprint studio is a mini design workshop led by industry practitioners, grounded in real-world problems, and follows a learn-by-doing pedagogy. Given its industry focus, technical rigor, and portfolio outcomes, the Design X Sprint Studio could fulfil the equivalent of a DAI Design Studio or a technical elective for HDI second majors. The design sprint studios are led by practitioners from industries such as banking, fintech, consultancy, law, healthcare, AI, and technology, who bring their domain expertise and frontier practices into immersive design sprints. Grounded in real-world challenges, each sprint studio is structured around problem statements that address domain-specific AI applications. Students build, co-create, and critically evaluate real AI-enabled systems under the guidance of and in close collaboration with industry partners. The learning experience is highly hands-on, tool-based, and interdisciplinary, ensuring close alignment with current industry practices and emerging trends. Each sprint studio culminates in final solution pitches where students demonstrate working prototypes, articulate strategic business implications, and translate technical experimentation into actionable insights and real-world impact. Through close industry partnerships, students gain access to professional networks and develop portfolio-ready design artefacts that enhance their future employability and readiness for AI-driven careers. Outstanding students may also secure internship opportunities with participating industry partners. Through industry‑embedded design sprints that emphasize problem framing, methodological rigor, and rapid prototyping, the course also reinforces DIVE values of innovation, venturing, and exploration while keeping students future synchronized with evolving industry practices.",
+  "credits": 12,
+  "department": "Design and Artificial Intelligence",
+  "pillar": "DAI",
+  "term": "4",
+  "prerequisites": [],
+  "corequisites": [],
+  "schedules": [],
+  "tags": [
+    "Term 4",
+    "Term 6",
+    "Term 8",
+    "Technical Electives",
+    "DAI"
+  ],
+  "sourceUrl": "https://www.sutd.edu.sg/course/60-011-design-x-sprint-studio/"
+}
