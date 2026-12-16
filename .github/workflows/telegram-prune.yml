@@ -50,7 +50,7 @@ jobs:
                     echo "Not the first Saturday in Singapore ($d) - nothing to do." >> "$GITHUB_STEP_SUMMARY"
                   fi
 
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
               if: steps.when.outputs.go == 'true'
               with:
                   # Pushes to main, so it must authenticate as the token's owner.

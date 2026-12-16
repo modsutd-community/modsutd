@@ -54,10 +54,10 @@ jobs:
                     exit 1
                   fi
 
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
               if: steps.when.outputs.go == 'true'
 
-            - uses: actions/setup-python@v5
+            - uses: actions/setup-python@v7
               if: steps.when.outputs.go == 'true'
               with:
                   python-version: "3.12"
@@ -139,7 +139,7 @@ jobs:
 
             - name: open PR with diff
               if: steps.when.outputs.go == 'true'
-              uses: peter-evans/create-pull-request@v6
+              uses: peter-evans/create-pull-request@v8
               with:
                   # No GITHUB_TOKEN fallback. main's ruleset only lets the
                   # admin role bypass, so the default token cannot open this PR
