@@ -109,7 +109,8 @@
             "50.045",
             "50.047",
             "50.050",
-            "50.055"
+            "50.055",
+            "50.057"
           ],
           "label": "electives"
         }
@@ -279,6 +280,7 @@
             "02.159",
             "02.174",
             "02.176",
+            "02.181",
             "02.201",
             "02.204",
             "02.216",
@@ -315,13 +317,18 @@
           "anyOf": [
             "02.102",
             "02.104",
+            "02.124",
             "02.135",
+            "02.139",
             "02.140",
+            "02.143",
             "02.145",
             "02.148",
+            "02.150",
             "02.151",
             "02.152",
             "02.153",
+            "02.154",
             "02.155",
             "02.159",
             "02.160",
@@ -330,9 +337,13 @@
             "02.166",
             "02.167",
             "02.170",
+            "02.173",
+            "02.178",
+            "02.179",
             "02.181",
             "02.182",
             "02.183",
+            "02.184",
             "02.201",
             "02.204",
             "02.210",
@@ -342,12 +353,13 @@
             "02.222",
             "02.228",
             "02.230",
-            "02.231"
+            "02.231",
+            "10.028"
           ],
           "label": "electives"
         }
       ],
-      "note": "declare before Term 4 in the student portal"
+      "note": "declare before Term 4 in the student portal; the page also counts any HASS elective whose code ends in HT, so every HT mod is listed, including ones its table does not name"
     },
     {
       "id": "minor-dh",
@@ -380,10 +392,13 @@
             "02.128",
             "02.132",
             "02.135",
+            "02.139",
             "02.143",
             "02.144",
             "02.148",
+            "02.150",
             "02.151",
+            "02.154",
             "02.155",
             "02.156",
             "02.158",
@@ -394,6 +409,7 @@
             "02.172",
             "02.173",
             "02.175",
+            "02.178",
             "02.180",
             "02.181",
             "02.182",
@@ -403,7 +419,8 @@
           ],
           "label": "electives"
         }
-      ]
+      ],
+      "note": "the page also counts any HASS elective whose code ends in HT, so every HT mod is listed, including ones its table does not name"
     },
     {
       "id": "minor-hi",
@@ -474,17 +491,24 @@
           "count": 4,
           "anyOf": [
             "02.104",
+            "02.143",
             "02.145",
             "02.148",
+            "02.151",
+            "02.152",
+            "02.153",
             "02.164",
             "02.165",
             "02.166",
             "02.167",
             "02.173",
             "02.174",
+            "02.176",
+            "02.179",
             "02.180",
             "02.181",
             "02.182",
+            "02.184",
             "02.201",
             "02.202",
             "02.208",
@@ -494,12 +518,13 @@
             "02.218",
             "02.226",
             "02.228",
-            "02.230"
+            "02.230",
+            "10.028"
           ],
           "label": "electives (max 2 substitutions allowed)"
         }
       ],
-      "note": "AY2024-onwards intake; up to 2 electives substitutable with pre-approved pillar/MTD mods"
+      "note": "AY2024-onwards intake; up to 2 electives substitutable: at most 1 with a pre-approved pillar elective (50.006, 60.005, 40.230, 30.123), up to 2 with MTD graduate mods 02.532-02.535 by HASS approval. Substitutes are left out of the elective list because a count of 4 cannot hold the cap of 1"
     },
     {
       "id": "minor-pbm",
@@ -537,17 +562,26 @@
           "count": 3,
           "anyOf": [
             "01.106",
+            "02.102",
+            "02.104",
+            "02.108",
+            "02.124",
             "02.146",
             "02.148",
             "02.174",
             "02.176",
             "02.182",
+            "02.184",
             "02.202",
             "02.203",
             "02.208",
+            "02.210",
             "02.211",
+            "02.217",
+            "02.223",
             "02.226",
             "02.230",
+            "10.028",
             "30.111",
             "40.240",
             "40.324"
