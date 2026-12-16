@@ -47,4 +47,5 @@ Quickest orientation, if you read nothing else:
 
 Repeatable procedures are skills in `.claude/skills/`, and they are plain
 Markdown - readable by any agent, whatever runs them. `new-term`, `mod-data`,
-`gather-mods`, `gather-specialisations`, `venue-search`, `pr-review`.
+`gather-mods`, `gather-specialisations`, `venue-search`, `pr-review`,
+`parse-subject-enrolment-pdfs`, `retire-mod`.

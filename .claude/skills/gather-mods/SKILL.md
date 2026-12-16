@@ -91,7 +91,12 @@ Python ≥3.13 needs `pydantic>=2.13`, hence the relaxed pin).
   03-007a/b), description fill when the repo one is empty, and grading +
   workload replacement whenever the OFFICIAL page publishes them (an
   assessment table / a `Workload: a-b-c` line - official beats anything
-  hand-written; workload exists ONLY in that official form). `sourceUrl` is
+  hand-written; workload exists ONLY in that official form). An assessment
+  table is written only when its rows add up exactly, to the page's own Total
+  row or else to 100 (`40.0` reads as 40; `12.5` is refused, not truncated);
+  one that does not keeps the record's grading and prints a `[!]` line naming
+  the sum and every row whose percentage it could not read, which the refresh
+  PR body carries. `sourceUrl` is
   refreshed every run, and `term` follows the page by the rule in
   `docs/data-format.md`; the run lists each term it moved, including a record
   whose page stopped naming a term, which is filed as untermed (8).

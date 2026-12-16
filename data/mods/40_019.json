@@ -1,0 +1,24 @@
+{
+  "code": "40.019",
+  "name": "Dynamical Systems, Decisions, and Control",
+  "description": "This course introduces the mathematical and computational foundations of dynamic decision-making, focusing on the modelling, analysis, control, and learning of dynamical systems. Students first develop fundamental concepts in state-space modelling, nonlinear dynamics, stability, controllability, observability, and feedback control. Building on these foundations, the course introduces stochastic dynamical systems, optimal control using Linear Quadratic Regulators (LQR), and state estimation using Kalman filters. The course then explores modern data-driven approaches for learning dynamical models from observations, including system identification, Dynamic Mode Decomposition (DMD), Sparse Identification of Nonlinear Dynamics (SINDy), and Gaussian Process Regression. Finally, students examine uncertainty quantification and predictive guarantees for learned dynamical models. Throughout the course, theoretical concepts are complemented by computational examples and applications to real-world engineering systems.",
+  "credits": 12,
+  "department": "Engineering Systems and Design",
+  "pillar": "ESD",
+  "term": "5",
+  "prerequisites": [
+    "10.018",
+    "40.002",
+    "40.017"
+  ],
+  "corequisites": [],
+  "schedules": [],
+  "tags": [
+    "Term 5",
+    "Core",
+    "ESD"
+  ],
+  "sourceUrl": "https://www.sutd.edu.sg/course/40-019-dynamical-systems-decisions-and-control/",
+  "noBatchChat": true,
+  "noBatchChatReason": "core"
+}
