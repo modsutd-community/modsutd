@@ -81,8 +81,10 @@ zero mods prints a line and leaves the data alone.
 
 A model IS wired in elsewhere: `propose_edits.py` reads the prereq and minor
 drift reports and proposes edits, validating every one against the page text
-it quotes before a file is touched. Which providers exist and in what order
-is `agents/llm.py`, and the tokens are in `.env.example` at the repo root.
+it quotes before a file is touched. A minor edit is judged code by code, and
+a code followed by that mod's own title counts as a quote. Which providers
+exist and in what order is `agents/llm.py`, and the tokens are in
+`.env.example` at the repo root.
 
 ## How it fails
 
