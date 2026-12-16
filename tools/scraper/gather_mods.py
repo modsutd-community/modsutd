@@ -1534,7 +1534,7 @@ def self_check() -> int:
     quizzes = [("Quiz-1 (cheat sheet allowed)", "20"), ("Quiz-2 (cheat sheet allowed)", "20")]
     for rows, group, want, why in [
         (quizzes + [("Project", "45"), ("Peer reviews", "15"), ("Total", "100"),
-                    ("Course feedback survey", "2% bonus")], True, 100,
+                    ("Feedback survey", "2% bonus")], True, 100,
          "01-101's shape is written, the bonus row left out"),
         (quizzes + [("Project", "60")], False, 100, "no Total row, adds to 100"),
         (quizzes + [("Project", "50"), ("Peer reviews", "10 (group)"), ("Total", "100")],
