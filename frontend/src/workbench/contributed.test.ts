@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   rememberContributed, awaitingDeploy, overlayLocal, pruneContributed, CONTRIBUTED_EVENT,
 } from './contributed';
@@ -18,14 +18,24 @@ const one = (...codes: string[]) =>
 // through the deployed bundle. Between pasting and the next deploy, the mod
 // just contributed looked exactly like one nobody is taking.
 describe('a mod this browser contributed, waiting on the next deploy', () => {
-  beforeEach(() => localStorage.clear());
+  // awaitingDeploy compares a term end against today, so a literal term end
+  // stops being "current" on that date and the test goes red on the calendar,
+  // not on a change. Today is pinned to two months before TERM_END instead.
+  // Only Date is faked: nothing here waits on a timer.
+  const TERM_END = '2026-12-12';
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-13T04:00:00Z'));
+    localStorage.clear();
+  });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('knows nothing about a mod nobody here pasted', () => {
     expect(awaitingDeploy('60.006', false)).toBe(false);
   });
 
   it('waits for a mod this browser pasted', () => {
-    rememberContributed(one('60.006', '01.400'), '2026-12-12');
+    rememberContributed(one('60.006', '01.400'), TERM_END);
     expect(awaitingDeploy('60.006', false)).toBe(true);
     expect(awaitingDeploy('01.400', false)).toBe(true);
     expect(awaitingDeploy('10.013', false)).toBe(false);
