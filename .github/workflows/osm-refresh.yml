@@ -32,20 +32,14 @@ jobs:
     refresh:
         runs-on: ubuntu-latest
         steps:
-            # cron cannot say "first Saturday", so workaround:
+            # Ahead of the gate, because the gate is a script in the repo.
+            - uses: actions/checkout@v4
+
+            # cron cannot say "first Saturday"; tools/ci/first_saturday.py says
+            # how this decides, and why it survives a late runner.
             - name: First Saturday of the month
               id: when
-              run: |
-                  d=$(TZ=Asia/Singapore date +%d)
-                  if [ "$((10#$d))" -le 7 ]; then
-                    echo "go=true" >> "$GITHUB_OUTPUT"
-                  else
-                    echo "go=false" >> "$GITHUB_OUTPUT"
-                    echo "Not the first Saturday in Singapore ($d) - nothing to do." >> "$GITHUB_STEP_SUMMARY"
-                  fi
-
-            - uses: actions/checkout@v4
-              if: steps.when.outputs.go == 'true'
+              run: python3 tools/ci/first_saturday.py --event "${{ github.event_name }}"
             - uses: actions/setup-python@v5
               if: steps.when.outputs.go == 'true'
               with:
