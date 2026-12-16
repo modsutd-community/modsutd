@@ -1,4 +1,5 @@
 import { test, expect, type BrowserContext } from '@playwright/test';
+import { LIST_PASTE as PASTE, startInTerm } from './support/term';
 
 // "if i clear my timetable from browser A (laptop), then on my browser B
 // (mobile) it should be gone as well."
@@ -16,14 +17,6 @@ const FILE = 'modsutd-records.json';
 const TOKEN = 'modsutd.gh.token.v1';
 const CONSENT = 'modsutd.timetable.consent.v3';
 const TT = 'modsutd.timetable.v1';
-
-const PASTE = `
-01.106 - Engineering Management
-1010 LE01 Lecture
-   Mo 09:00 - 11:00 2.101
-       Prof. Test Fixture
-   01/09/2026 - 13/12/2026
-`;
 
 test('a clear on one browser reaches the other', async ({ browser, isMobile }) => {
   test.skip(!!isMobile, 'drives the desktop panel; the sync path underneath is shared');
@@ -56,6 +49,7 @@ test('a clear on one browser reaches the other', async ({ browser, isMobile }) =
 
   const open = async () => {
     const ctx = await browser.newContext();
+    await startInTerm(ctx);
     await wire(ctx);
     const page = await ctx.newPage();
     await page.goto('/timetable');
@@ -143,6 +137,7 @@ test('a browser already open picks up a change it did not ask for', async ({ bro
 
   const open = async () => {
     const ctx = await browser.newContext();
+    await startInTerm(ctx);
     await wire(ctx);
     const page = await ctx.newPage();
     await page.goto('/timetable');
@@ -230,6 +225,7 @@ test('linking after a paste still creates the gist', async ({ browser, isMobile 
   let gist: string | null = null;
 
   const ctx = await browser.newContext();
+  await startInTerm(ctx);
   await ctx.route('**/api/contribute', (r) => r.fulfill({ json: { ok: true } }));
   await ctx.route('https://api.github.com/**', async (route) => {
     const req = route.request();

@@ -115,6 +115,29 @@ await page.locator('[data-act="open-review-thread"]').click();
 await requested;
 ```
 
+## a dated fixture brings its own clock
+
+The app reads today's date in places a spec cannot see: a paste only
+contributes when its last class is today or later, and a waiting chat button
+drops once its term has ended. So a fixture that names a real date passes until
+that date and then fails on every branch at once, with no change to blame.
+
+A spec that pastes the List View fixture starts the page's clock inside the
+fixture's term, before the first navigation:
+
+```ts
+import { LIST_PASTE, startInTerm } from './support/term';
+
+await startInTerm(page);        // or a BrowserContext, for multi-browser specs
+await page.goto('/timetable');
+```
+
+`install()` lets time run on from there, so polls and debounces still fire.
+`TERM_SPAN` and `IN_TERM` in `e2e/support/term.ts` move together: a new fixture
+term changes both. A date that is meant to be far away, like a term window
+ending in 2099, needs no clock. Unit tests do the same with
+`vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`.
+
 ## The server these run against
 
 `npm run e2e` builds the app and serves `dist/` with `vite preview` on **port
