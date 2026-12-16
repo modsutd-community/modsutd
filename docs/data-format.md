@@ -77,6 +77,7 @@ The recursive renderer handles arbitrary nesting. Keep it shallow - three levels
 - `schedules[].location` - a room code `data/venues` actually has, and never a name. A contributed timetable prints whichever the registry felt like, so `tools/fold_slots.py` resolves it: a code, then the full printed name, then the name with its donor bracket dropped, then a fragment that appears inside exactly one room's name (which is how `Albert` becomes `1.102`, `Lecture Theatre 1 (Albert Hong)`). A half of a divisible classroom becomes the room, so `2.507A` is `2.507`. Anything that resolves to nothing is **left out and reported**, because a location that is not a venue key is a room the finder, the heatmaps and the .ics all fail to place, and nothing says so. `Lecture` and `Online` are the two that got in before this.
 - `schedules[].source` - **required on every entry**, and one of two values. `"subject-enrolment"` is the registry's own export, parsed from the six PDFs by `tools/enrolment/parse_enrolment_pdfs.py`: it covers a whole term on day one and is PROVISIONAL, because rooms move and sections are added after it is published and nothing republishes it. `"contributed"` is a student's own MyPortal timetable, written by `tools/fold_slots.py`: it covers only what somebody pasted, and it is what that person is actually being told to attend this week. On a disagreement the paste wins, by the HOUR rather than the room - 50.057's export had Tuesday 14:00 as a CI01 cohort in both 1.415 and 1.416, and the class is a lecture in 2.505. Matching on the room would have kept all three and drawn one hour in three places.
 - `schedules` - placeholder times are acceptable while the scraper isn't tied to MyPortal. Mark synthetic ones in the commit message.
+- `retired: true` - SUTD no longer offers the mod. Optional, and omitted rather than `false`. The file is kept, never deleted: a student on an older cohort took it, their plan still names it, and its review thread is the only record of what it was like. `useFilteredMods` drops it from the catalogue, and so from catalogue search, unless the reader ticks **retired** on the pillar row; prerequisite trees and saved plans still resolve it. A successor code goes in `description` ("Superseded by <code> ..."), not in a field of its own. The procedure, including closing the review thread, is `.claude/skills/retire-mod`.
 
 ## Venue
 
@@ -87,11 +88,6 @@ The recursive renderer handles arbitrary nesting. Keep it shallow - three levels
   "building": "1",
   "floor": 5,
   "type": "Think Tank",
-  "directions": "Along the think tank run: 1.510 Think Tank 15, then 1.509 Think Tank 14, then this one.",
-  "landmarks": [
-    "Building 1 Level 5",
-    "near Level 5 skybridge"
-  ],
   "mapName": "YangZheng Foundation Think Tank/Think Tank 13 - 1.508"
 }
 ```
@@ -139,6 +135,12 @@ does not?
   re-checks them at build time. 162 venues have one; a venue without one is
   **unmapped** (that map never listed it), and the panel links the building on
   OpenStreetMap instead.
+- `panoScenes` - optional list of `{ "scene", "title" }`: scene ids on SUTD's
+  own virtual tour (virtualtour.sutd.edu.sg) that photograph this room. The
+  venue file is the only copy; curate it there. A Cohort Classroom without
+  one borrows another classroom's scenes (`frontend/src/utils/pano.ts` says
+  why only that type), and `tools/scraper/canaries.py` probes every scene id
+  so a tour that moves its tiles fails a job rather than going blank.
 - `facility: true` - a named campus place with no room number. It never shows
   FREE/BUSY state and drops out of the FREE filter.
 - Availability is **not stored** on the venue. It is computed at runtime by
