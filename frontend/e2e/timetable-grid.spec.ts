@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { TERM_SPAN, startInTerm } from './support/term';
 
 // Regression for the "squished timetable" defect: events must render with
 // height proportional to their real duration inside a scrollable grid -
@@ -20,15 +21,16 @@ const PASTE = `
 1010 LE01 Lecture
    Mo 09:00 - 11:00 2.101
        Prof. Test Fixture
-   01/09/2026 - 13/12/2026
+   ${TERM_SPAN}
 1010 CO01 Cohort Based Learning
    We 14:00 - 17:00 1.609
        Prof. Test Fixture
-   01/09/2026 - 13/12/2026
+   ${TERM_SPAN}
 `;
 
 test.describe('timetable · grid geometry', () => {
   test.beforeEach(async ({ page }) => {
+    await startInTerm(page);
     await page.goto('/timetable');
     await page.evaluate((k) => {
       localStorage.setItem(k, 'yes');
