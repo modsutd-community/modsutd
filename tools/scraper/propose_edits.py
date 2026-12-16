@@ -246,10 +246,38 @@ def title_row(quote: str, code: str, name: str) -> bool:
 # longer text, and the cut can drop the word that decides it: the Analytics and
 # AI minor prints "Strongly recommended: 10.020 Data Driven World", and the row
 # alone reads as a listing. So the page is read back from the code to the
-# previous code, at most LEAD_IN_CHARS, and a hedge or "prerequisite" there
-# refuses the code exactly as it would inside the quote.
+# previous code, at most LEAD_IN_CHARS, and anything in DISOWNING there
+# refuses the code exactly as a hedge would inside the quote.
 LEAD_IN_CHARS = 60
 ANY_CODE = re.compile(r"\b\d{2}\.\d{3}")
+# "not count" is here and not in HEDGES: a minor page heads a list "The
+# following do not count towards the minor:", but in a prerequisite quote the
+# phrase would become grounds for clearing one (validate_clear reads HEDGES).
+DISOWNING = HEDGES + ("prerequisite", "not count")
+
+# THE HEADING A CODE IS LISTED UNDER. Cutting the look-back at the previous
+# code is what lets a table's second row through, and it also cuts off the
+# heading both rows sit under: in "Prerequisites: 10.020 Data Driven World
+# 10.022 Modelling Uncertainty" the window for 10.022 is "Data Driven World".
+# So the page is also read back to the nearest colon, up to HEADING_BACK_CHARS,
+# and the label in front of it is judged. The NEAREST colon, so a newer
+# "Electives:" between the code and an older hedged heading wins. The label is
+# at most HEADING_LABEL_CHARS and is cut at a code or a sentence end inside it,
+# so the tail of the previous row or sentence is not read as the heading.
+HEADING_BACK_CHARS = 250
+HEADING_LABEL_CHARS = 40
+
+
+def heading_of(before: str) -> str:
+    """The label of the nearest `Label:` heading at the end of `before`."""
+    colon = before.rfind(":", max(0, len(before) - HEADING_BACK_CHARS))
+    if colon < 0:
+        return ""
+    label = before[max(0, colon - HEADING_LABEL_CHARS): colon]
+    prior = list(ANY_CODE.finditer(label))
+    if prior:
+        label = label[prior[-1].end():]
+    return label.rsplit(". ", 1)[-1]
 
 
 def lead_in(page: str, quote: str, code: str) -> str:
@@ -262,9 +290,13 @@ def lead_in(page: str, quote: str, code: str) -> str:
     prior = list(ANY_CODE.finditer(window))
     if prior:
         window = window[prior[-1].end():]
-    for term in HEDGES + ("prerequisite",):
+    for term in DISOWNING:
         if term in window:
             return f"the page says {term!r} just before {code}"
+    label = heading_of(p[:at + i])
+    for term in DISOWNING:
+        if term in label:
+            return f"{code} is listed under {label.strip()!r}, which says {term!r}"
     return ""
 
 
@@ -898,7 +930,34 @@ SELF_CHECK_MINORS: list[tuple[dict, list[str]]] = [
     # The AI page: "strongly encouraged" is a hedge inside the quote
     ({"minor": "_h", "requirement": 0, "add": ["10.020"],
       "quote": "Students are strongly encouraged to take 10.020 Data Driven World to prepare."}, []),
+
+    # The SECOND row under a hedged heading. The look-back stops at the first
+    # row's code, so only the heading itself can disown it; each page is in
+    # PAGES_HEADED below.
+    ({"minor": "_pre", "requirement": 0, "add": ["10.022"], "quote": "10.022 Modelling Uncertainty"}, []),
+    ({"minor": "_rec", "requirement": 0, "add": ["10.022"], "quote": "10.022 Modelling Uncertainty"}, []),
+    ({"minor": "_not", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, []),
+    # ...and a newer heading between the code and the hedged one wins
+    ({"minor": "_pre", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, ["02.176"]),
+    # A hedge inside the look-back, but behind an earlier code and a plain
+    # heading: the look-back has to stop at that code or it refuses an elective.
+    ({"minor": "_cut", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, ["02.223"]),
+    # A hedge that ends the previous sentence is not part of the next heading.
+    ({"minor": "_sen", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
 ]
+PAGES_HEADED = {
+    "_pre": "Prerequisites: 10.020 Data Driven World 10.022 Modelling Uncertainty "
+            "Electives: 02.176 Collective Behavior",
+    "_rec": "Strongly recommended: 10.020 Data Driven World 10.022 Modelling Uncertainty "
+            "Electives: 02.176 Collective Behavior",
+    "_not": "The following do not count towards the minor: 02.176 Collective Behavior "
+            "02.217 Gender Sexuality and Society",
+    "_cut": "Recommended: 02.176 Collective Behavior Electives: 02.223 Business ethics",
+    "_sen": "Core: 02.174 The Design of Digital Platforms is optional. "
+            "Electives: 02.176 Collective Behavior 02.217 Gender Sexuality and Society",
+}
 PAGE_H = ("Prerequisite: 10.022 Modelling Uncertainty Strongly recommended: 10.020 Data Driven "
           "World Mandatory: 40.002 Optimisation Students are strongly encouraged to take 10.020 "
           "Data Driven World to prepare. Electives: 02.174TS The Design "
@@ -967,6 +1026,9 @@ def self_check() -> int:
     ]}}
     by_id = {"_m": {"id": "_m", "page_text": "Students   MUST take 50.001 in term four, and then one elective."},
              "_h": {"id": "_h", "page_text": PAGE_H}}
+    for mid, text in PAGES_HEADED.items():
+        book_ids[mid] = book_ids["_h"]
+        by_id[mid] = {"id": mid, "page_text": text}
     for edit, want in SELF_CHECK_MINORS:
         got, dropped, why = validate_minor(edit, by_id, book_ids, codes, NAMES_H.get)
         if got != want:
