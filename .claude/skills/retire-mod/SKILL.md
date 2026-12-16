@@ -41,10 +41,9 @@ One field, in the mod's own JSON:
 "retired": true
 ```
 
-`useFilteredMods` drops retired mods from the catalogue unless the reader ticks
-**retired** on the pillar row. Everything else keeps working: prerequisite trees
-still resolve to it, saved plans still render it, search still finds it when the
-box is ticked.
+What it does to the app is in the `retired` entry of
+[docs/data-format.md](../../../docs/data-format.md), which is where mod fields
+are defined.
 
 If a successor exists, say so in the description rather than inventing a field:
 
