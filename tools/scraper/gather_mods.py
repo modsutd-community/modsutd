@@ -336,8 +336,13 @@ def assessment_grading(table) -> tuple[dict | None, str | None]:
     one such row writes a 90% rubric over a good one with nothing printed. A
     row worth something that is not a share of the grade ("2% bonus" on
     01-101) is outside the total on the page too, so it drops out cleanly.
+
+    A refusal names the rows it could not read. Without them a table whose
+    every cell is "10*" reads as one with no percentages at all, and the
+    maintainer opens the page looking for the wrong thing.
     """
     components: list[dict] = []
+    unreadable: list[str] = []
     stated: int | None = None
     for tr in table.find_all("tr"):
         tds = tr.find_all("td")
@@ -347,24 +352,28 @@ def assessment_grading(table) -> tuple[dict | None, str | None]:
         pct_text = tds[-1].get_text(" ", strip=True)
         if not comp_name:
             continue
-        # Fractions are refused rather than truncated: the schema holds an
-        # int, and 12.5 read as 12 is a rubric that no longer adds up.
-        pm = re.fullmatch(r"(\d{1,3})\s*%?", pct_text)
+        # "40.0" is an integer a CMS printed with a decimal, so it reads as 40.
+        # A real fraction is refused rather than truncated: the schema holds
+        # an int, and 12.5 read as 12 is a rubric that no longer adds up.
+        pm = re.fullmatch(r"(\d{1,3})(?:\.0+)?\s*%?", pct_text)
         if comp_name.lower() == "total":
             stated = int(pm.group(1)) if pm else stated
             continue
         if not pm:
+            unreadable.append(f"{comp_name!r} ({pct_text!r})")
             continue
         pct = int(pm.group(1))
         if 0 < pct <= 100:
             components.append({"name": comp_name, "percentage": pct})
+    why_not = f"; percentage not read in {', '.join(unreadable)}" if unreadable else ""
     if not components:
-        return None, "the table has no component with a percentage"
+        return None, "the table has no component with a percentage" + why_not
     total = sum(c["percentage"] for c in components)
     want = stated if stated is not None else 100
     if total != want:
         return None, (f"its components add up to {total}, not the "
-                      f"{'Total row' if stated is not None else 'assumed'} {want}")
+                      f"{'Total row' if stated is not None else 'assumed'} {want}"
+                      + why_not)
     return {"components": components, "source": "official"}, None
 
 
@@ -1545,6 +1554,24 @@ def self_check() -> int:
             fails.append(f"rubric, {why}: wrote {total}, want {want}")
         if (g is None) != bool(got["gradingRefused"]):
             fails.append(f"rubric, {why}: refused without a reason, or the reverse")
+
+    # A decimal that is an integer is read, and a refusal names the rows it
+    # could not read rather than claiming the table had no percentages.
+    got = parse_page(page_with([("Midterm", "40.0"), ("Final", "60.0"),
+                                ("Total", "100.0")]), "01.101", "")
+    g = got["grading"]
+    if not g or [c["percentage"] for c in g["components"]] != [40, 60]:
+        fails.append(f"rubric, '40.0' / '60.0' is not read as 40 / 60: "
+                     f"{g} ({got['gradingRefused']})")
+    for rows, names in [
+        ([("Midterm", "40*"), ("Final", "60*")], ["'Midterm' ('40*')", "'Final' ('60*')"]),
+        (quizzes + [("Project", "50"), ("Peer reviews", "10 (group)")],
+         ["'Peer reviews' ('10 (group)')"]),
+    ]:
+        reason = parse_page(page_with(rows), "01.101", "")["gradingRefused"] or ""
+        missing = [n for n in names if n not in reason]
+        if missing:
+            fails.append(f"rubric, a refusal does not name {missing}: {reason!r}")
 
     if fails:
         print(f"self-check: {len(fails)} failure(s)")
