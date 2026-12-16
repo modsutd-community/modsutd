@@ -528,6 +528,8 @@ Two are deliberately not monthly, and say why in their own headers:
   the repo, `vercel.json` at the root drives the build into `frontend/`, and
   `api/` sits where Vercel looks for functions. Do not move it back.
   They are server-side and read `process.env`.
+  Every file in `api/` deploys as a public function, a test too, so the root
+  `.vercelignore` keeps `api/**/*.test.js` out; vitest still runs them in CI.
   `npm run dev` runs them through `vite-dev-api.ts`, reading `.env.local` at
   the repo ROOT - one file for the relays and the python tools both, because
   two meant the same token pasted twice. Vite alone serves no `/api` and every
