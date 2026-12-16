@@ -147,6 +147,51 @@ test.describe('plan + records', () => {
     await expect(tt.getByRole('button', { name: /export/ })).toBeVisible();
   });
 
+  // Rows are keyed by position and the score box keeps its own text, so after
+  // a row goes, the box that moves into its slot must show its own row's score
+  // and not the deleted row's. Blurring a box that showed the wrong number
+  // saved it onto the row beside it. 01.101's rubric has Quiz-1 and Quiz-2 as
+  // rows 2 and 3, both out of 20.
+  test('removing a component leaves every other score on its own row', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'hover cards are the desktop affordance; mobile long-presses the same card');
+
+    const cat = page.locator('[data-panel="cat"]');
+    const ins = page.locator('[data-panel="mod"]');
+    const tt = page.locator('[data-panel="tt"]');
+
+    await cat.getByRole('button', { name: /01\.101/ }).click();
+    await ins.getByRole('button', { name: '+ ADD TO PLAN' }).click();
+    // Closes the inspector, which otherwise sits over the plan tab.
+    await cat.getByRole('button', { name: /01\.101/ }).click();
+    await ensurePanel(page, 'Timetable', 'tt');
+    await tt.getByRole('button', { name: 'plan', exact: true }).click();
+    await hoverUntil(tt.locator('[data-level="7"]').getByText('01.101'), tt.locator('[data-card]'));
+
+    const card = tt.locator('[data-card]');
+    await card.getByLabel('Quiz-1 score for 01.101').fill('18');
+    const quiz2 = card.getByLabel('Quiz-2 score for 01.101');
+    await quiz2.fill('6');
+
+    // Focus moves between controls INSIDE the card: a bare blur() sends it out
+    // of the card, which arms the card to close under the next step.
+    await card.getByRole('button', { name: 'remove component Quiz-1' }).click();
+    await expect(card.getByLabel('component 2 name for 01.101')).toHaveValue('Quiz-2');
+    await expect(quiz2).toHaveValue('6');
+
+    // Leaving the shifted box is what wrote the wrong score into the store.
+    await quiz2.click();
+    await card.getByLabel('component 2 name for 01.101').click();
+    const stored = await page.evaluate(() => {
+      const recs = JSON.parse(localStorage.getItem('modsutd.records.v1') ?? '{}');
+      return recs['01.101'].components.map((c: { name: string; score: number | null }) => [c.name, c.score]);
+    });
+    expect(stored[1]).toEqual(['Quiz-2', 30]);
+
+    // The store keeps a percent, so a new max re-reads the points: 30% of 40.
+    await card.getByLabel('component 2 max for 01.101').fill('40');
+    await expect(quiz2).toHaveValue('12');
+  });
+
   // The button says "download json" and sits on one cohort's tab. It used to
   // write every cohort's plan plus the parsed timetable and the contributed
   // slots, so the file could not be used to move one plan anywhere.
