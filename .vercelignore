@@ -1,0 +1,7 @@
+# Every source file under api/ becomes a public serverless function, a test
+# included. telegram-link.test.js imports vitest, which the function bundle
+# does not carry, so /api/telegram-link.test answered 500 to anyone who asked.
+# CI runs it from the git checkout through vitest, which never reads this file.
+# Anchored to api/ on purpose: the build reads /data and .github/ISSUE_TEMPLATE,
+# and a looser pattern is one edit away from dropping them.
+/api/**/*.test.js

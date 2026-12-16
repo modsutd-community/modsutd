@@ -39,6 +39,13 @@ BOTH REPORTS, not just prerequisites. `audit_prereqs.py` asks whether a mod
 page means the codes it names; `gather_minors.py` asks the same question of a
 minor page. The judgement is identical and so is the gate, so both feed this.
 
+A minor edit is judged CODE BY CODE. Each code it adds carries its own quote,
+and that quote has to name it, sit on the page, hedge nothing, and not follow a
+hedge or "prerequisite" on the page either. A code that fails is dropped and
+listed; the codes beside it still go through. A minor page lists its electives
+as a table, so a row giving a code and that mod's own title counts as a quote
+however short it is. A run of codes still does not.
+
 What it will NOT do for minors is add or remove a minor. Discovery reports that
 SUTD publishes a programme the repo has never heard of, and writing a whole
 record from a page of prose is not the same job as adding one code to a list a
@@ -128,16 +135,22 @@ page does not name is normal and is not your problem.
 
 Reply with JSON and nothing else, in exactly this shape:
 
-{"edits": [{"minor": "minor-ai", "requirement": 0, "add": ["50.057"],
-            "quote": "exact substring copied from the page text",
+{"edits": [{"minor": "minor-pbm", "requirement": 4, "add": ["02.217", "02.223"],
+            "quotes": {"02.217": "02.217 Gender Sexuality and Society",
+                       "02.223": "02.223 Business ethics"},
             "why": "one sentence"}],
  "skipped": [{"minor": "minor-dh", "why": "one sentence"}]}
 
 Rules you must follow:
 - `requirement` is the INDEX of the group to add to, from the list you were given.
-- `add` lists only codes to ADD. Never removes, never reorders.
-- `quote` MUST be copied character for character from the page text you were
-  given for that minor. If you cannot quote the page, skip the minor instead.
+- `add` lists only codes to ADD. Never removes, never reorders. Leave out a code
+  the group already holds.
+- `quotes` gives EACH code in `add` its own evidence: the row of the page's
+  table that lists it (the code and its title, as printed), or the sentence that
+  names it. Each MUST be copied character for character from the page text you
+  were given for that minor and must contain its code. A code with no quote of
+  its own is dropped and the rest of the edit is kept, so never stretch one
+  quote over a list. If you cannot quote the page, skip the minor instead.
 - Every code must look like NN.NNN.
 - Propose nothing when the page is describing a prerequisite, an example, or
   another programme. Skipping is the correct answer more often than editing."""
@@ -161,6 +174,9 @@ HEDGES = (
     "not required",
     "not a prerequisite",
     "recommended",
+    # "Students are strongly encouraged to take 10.020" is on the AI minor's
+    # page, in front of a code no group requires.
+    "encouraged",
     "optional",
     "preferably",
     "or equivalent",
@@ -201,6 +217,142 @@ def quote_supports(quote: str, codes: list[str]) -> str:
     missing = [c for c in codes if c.lower() not in q]
     if missing:
         return f"quote does not name {', '.join(missing)}"
+    return ""
+
+
+# A TABLE ROW IS A QUOTE TOO, on a minor page. The HASS minors list their
+# electives as "02.176 Collective Behavior", one row per mod, and a row is the
+# only text on the page that says a mod is in that table. It is three words, so
+# the word count refused it, though what the count exists to stop is a code
+# quoted as its own evidence. A row is accepted when the code is followed by
+# that mod's own title from data/mods: a run of codes, or a code and some other
+# words, still has to clear the count. Punctuation is dropped on both sides
+# because the pages print "Gender Sexuality and Society" for a record named
+# "Gender, Sexuality and Society". Up to two letters may follow the code, the
+# HASS suffix in "02.179TS".
+def _plain(s: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9.]+", " ", (s or "").lower()).split())
+
+
+def title_row(quote: str, code: str, name: str) -> bool:
+    title = _plain(name).strip(".")
+    if not title:
+        return False
+    pattern = re.escape(code.lower()) + r"[a-z]{0,2} " + re.escape(title) + r"(?![a-z0-9])"
+    return re.search(pattern, _plain(quote)) is not None
+
+
+# What sits on the page just BEFORE a quoted code. A short quote is cut out of a
+# longer text, and the cut can drop the word that decides it: the Analytics and
+# AI minor prints "Strongly recommended: 10.020 Data Driven World", and the row
+# alone reads as a listing. So the page is read back from the code to the
+# previous code, at most LEAD_IN_CHARS, and anything in DISOWNING there
+# refuses the code exactly as a hedge would inside the quote.
+LEAD_IN_CHARS = 60
+ANY_CODE = re.compile(r"\b\d{2}\.\d{3}")
+# "not count" is here and not in HEDGES: a minor page heads a list "The
+# following do not count towards the minor:", but in a prerequisite quote the
+# phrase would become grounds for clearing one (validate_clear reads HEDGES).
+DISOWNING = HEDGES + ("prerequisite", "not count")
+
+def record_name(code: str) -> str:
+    return str(load_record(code).get("name") or "")
+
+
+# THE HEADING A CODE IS LISTED UNDER. Cutting the look-back at the previous
+# code is what lets a table's second row through, and it also cuts off the
+# heading both rows sit under: in "Prerequisites: 10.020 Data Driven World
+# 10.022 Modelling Uncertainty" the window for 10.022 is "Data Driven World".
+# So the page is also read back for the heading, and its label is judged.
+#
+# Most colons on these pages are not headings. Titles carry them ("Shaping
+# Futures: Innovation, Work and Society", "Special Topic: Fashion: East and
+# West"), and a page prints a title shorter than the record or with more colons
+# than it, so a title colon cannot be recognised from the record. Notes, URLs
+# and "(Term: 4)" carry them too. Taking any of those as the heading reads the
+# rows after it as listed under "Shaping Futures" and loses the hedge above.
+# So a colon is a heading only when its label holds a HEADING_WORDS entry as a
+# word ("score" is not "core", "Listening" is not "list"), and never inside a
+# parenthesis the label opens, where it belongs to one row's own note. Straight
+# after a row's code, the label is that row's title unless a heading word ends
+# it: "10.022 Modelling Uncertainty Electives:" is a heading, "02.300 Core
+# Studio: Making" is a title. A DISOWNING term heads a list wherever it sits. The
+# walk goes back colon by colon to the first that qualifies, so a newer
+# "Electives:" still beats an older hedged heading. "mandatory" is in the list
+# because minor-aai prints "Mandatory:" straight after "Strongly recommended:",
+# and without it the mandatory mods read as recommended and are refused.
+#
+# The label is at most HEADING_LABEL_CHARS, cut at the last code and the last
+# sentence end inside it, so the previous row's title or sentence is not read
+# as the heading. There is no limit on how far back the walk goes: a hedged or
+# "do not count" list can be any length, and a cap shorter than the list
+# accepts every row past it.
+#
+# Known limits. A hedge in brackets AFTER a row, "02.176 Collective Behavior
+# (recommended) 02.217", is read before 02.217 and refuses it while 02.176 is
+# kept; that predates the heading rule. With no cap, a heading without a colon
+# ("Electives 02.176") after a hedged heading anywhere earlier on the page is
+# not seen, and its rows are refused. A heading whose word is not in the list
+# falls back to an older heading the same way. Those refuse a real row. The
+# 60-char lead-in window, read before any heading, also refuses a row under a
+# heading that follows a hedge too closely ("Recommended: see below Electives:").
+# One shape accepts a wrong row: a "(" the page never closes, before a hedged
+# heading, hides that heading's colon. No live page has any of these.
+HEADING_LABEL_CHARS = 120
+HEADING_WORDS = ("elective", "core", "required", "requirement", "following", "choose",
+                 "mandatory", "compulsory", "option", "group", "basket", "track",
+                 "list") + DISOWNING
+
+
+_WORD = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in HEADING_WORDS) + r")(?:s|es|ed)?\b")
+_ENDS = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in HEADING_WORDS) + r")(?:s|es|ed)?\s*(?:\([^()]*\))?\s*$")
+
+
+def _label(before: str, colon: int) -> str:
+    label = before[max(0, colon - HEADING_LABEL_CHARS): colon]
+    prior = list(ANY_CODE.finditer(label))
+    if prior:
+        label = label[prior[-1].end():]
+    return label.rsplit(". ", 1)[-1]
+
+
+def _after_row(before: str, colon: int, label: str) -> bool:
+    head = before[:colon - len(label)]
+    return bool(ANY_CODE.search(head[-12:]))
+
+
+def heading_of(before: str) -> str:
+    """The label of the nearest heading colon in `before`, or ''."""
+    colon = before.rfind(":")
+    while colon >= 0:
+        label = _label(before, colon)
+        opened = label.count("(") > label.count(")")
+        if not opened:
+            if any(t in label for t in DISOWNING):
+                return label
+            if _WORD.search(label) and (not _after_row(before, colon, label) or _ENDS.search(label)):
+                return label
+        colon = before.rfind(":", 0, colon)
+    return ""
+
+
+def lead_in(page: str, quote: str, code: str) -> str:
+    """Empty when nothing just before `code` on the page disowns it."""
+    p, q, c = norm(page), norm(quote), code.lower()
+    at, i = p.find(q), q.find(c)
+    if at < 0 or i < 0:
+        return ""
+    window = p[max(0, at + i - LEAD_IN_CHARS): at + i]
+    prior = list(ANY_CODE.finditer(window))
+    if prior:
+        window = window[prior[-1].end():]
+    for term in DISOWNING:
+        if term in window:
+            return f"the page says {term!r} just before {code}"
+    label = heading_of(p[:at + i])
+    for term in DISOWNING:
+        if term in label:
+            return f"{code} is listed under {label.strip()!r}, which says {term!r}"
     return ""
 
 
@@ -295,19 +447,32 @@ def minor_payload(rows: list[dict], book: dict) -> str:
     return "\n".join(out)
 
 
-def validate_minor(edit: dict, by_id: dict, book_ids: dict, codes: set[str]) -> tuple[bool, str]:
+def validate_minor(edit: dict, by_id: dict, book_ids: dict, codes: set[str],
+                   names=None) -> tuple[list[str], list[tuple[str, str]], str]:
+    """(kept, dropped, refusal). Nothing is written unless `kept` is non-empty.
+
+    PER CODE, not per edit. One edit adding four electives is four claims, and
+    one bad code used to refuse the three good ones: a code the group already
+    holds, or a long table that one quote cannot span. Each code now needs its
+    own quote that names it, sits on the page and clears the same gates, and a
+    code that fails is dropped with its reason while the rest go through. What
+    is wrong with the edit as a whole (the minor, the group) still refuses all.
+
+    `names` maps a code to its record's title; the self-check passes a fixed
+    one so its cases outlive a rename in /data.
+    """
+    names = names or record_name
     mid = str(edit.get("minor", ""))
     add = edit.get("add")
-    quote = str(edit.get("quote", ""))
 
     if mid not in book_ids:
-        return False, f"no minor {mid!r} in data/minors.json"
+        return [], [], f"no minor {mid!r} in data/minors.json"
     if mid not in by_id:
-        return False, f"{mid} was not one of the minors reported to the model"
+        return [], [], f"{mid} was not one of the minors reported to the model"
     reqs = book_ids[mid].get("requirements") or []
     idx = edit.get("requirement")
     if not isinstance(idx, int) or not 0 <= idx < len(reqs):
-        return False, f"requirement {idx!r} is not a group on {mid}"
+        return [], [], f"requirement {idx!r} is not a group on {mid}"
     # ADDING TO AN ALL-MANDATORY GROUP LOOSENS IT. `count == len(anyOf)` means
     # every mod in the list is required; append one and it silently becomes
     # "choose count of len+1", so a student may now skip a mod the page says
@@ -318,24 +483,39 @@ def validate_minor(edit: dict, by_id: dict, book_ids: dict, codes: set[str]) -> 
     # is refused and reported rather than guessed.
     group = reqs[idx]
     if group.get("count") == len(group.get("anyOf") or []):
-        return False, (f"group {idx} on {mid} is all-mandatory "
-                       f"(count {group.get('count')} of {len(group.get('anyOf') or [])}); "
-                       "adding to it would turn a required mod into a choice")
+        return [], [], (f"group {idx} on {mid} is all-mandatory "
+                        f"(count {group.get('count')} of {len(group.get('anyOf') or [])}); "
+                        "adding to it would turn a required mod into a choice")
     if not isinstance(add, list) or not add or not all(isinstance(c, str) for c in add):
-        return False, "add must be a non-empty list of mod codes"
-    for c in add:
+        return [], [], "add must be a non-empty list of mod codes"
+
+    # `quote` is the shape before `quotes`, and a model may still answer in
+    # it. It is the fallback for every code, checked per code the same way.
+    quotes = edit.get("quotes") if isinstance(edit.get("quotes"), dict) else {}
+    page = by_id[mid].get("page_text", "")
+    kept: list[str] = []
+    dropped: list[tuple[str, str]] = []
+    for c in dict.fromkeys(add):
+        quote = str(quotes.get(c) or edit.get("quote") or "")
         if not CODE_RE.match(c):
-            return False, f"{c!r} is not a mod code"
-        if c not in codes:
-            return False, f"{c} has no record in data/mods"
-        if c in (reqs[idx].get("anyOf") or []):
-            return False, f"{c} is already in that group"
-    thin = quote_is_substantial(quote) or quote_supports(quote, list(add))
-    if thin:
-        return False, thin
-    if norm(quote) not in norm(by_id[mid].get("page_text", "")):
-        return False, "quote is not in the page text this minor was reported with"
-    return True, ""
+            why = f"{c!r} is not a mod code"
+        elif c not in codes:
+            why = f"{c} has no record in data/mods"
+        elif c in (group.get("anyOf") or []):
+            why = f"{c} is already in that group"
+        elif quote_supports(quote, [c]):
+            why = quote_supports(quote, [c])
+        elif quote_is_substantial(quote) and not title_row(quote, c, names(c)):
+            why = quote_is_substantial(quote) + ", and is not the row giving its title"
+        elif norm(quote) not in norm(page):
+            why = "quote is not in the page text this minor was reported with"
+        else:
+            why = lead_in(page, quote, c)
+        if why:
+            dropped.append((c, why))
+        else:
+            kept.append(c)
+    return kept, dropped, ""
 
 
 def apply_minor(edit: dict, book: dict) -> str:
@@ -753,20 +933,173 @@ SELF_CHECK: list[tuple[dict, bool]] = [
 
 # The same, for minors. A group index is the part a model gets wrong quietly:
 # an off-by-one puts a core mod into the electives list and the diff looks
-# plausible.
-SELF_CHECK_MINORS: list[tuple[dict, bool]] = [
-    ({"minor": "_m", "requirement": 0, "add": ["50.001"], "quote": "Students must take 50.001 in term four"}, True),
-    ({"minor": "_m", "requirement": 0, "add": ["50.001"], "quote": "this whole sentence is not on the page at all"}, False),
-    ({"minor": "_m", "requirement": 9, "add": ["50.001"], "quote": "Students must take 50.001 in term four"}, False),
-    ({"minor": "_m", "requirement": 0, "add": ["50.002"], "quote": "Students must take 50.001 in term four"}, False),
-    ({"minor": "_m", "requirement": 0, "add": ["99.123"], "quote": "Students must take 50.001 in term four"}, False),
-    ({"minor": "_m", "requirement": 0, "add": [], "quote": "Students must take 50.001 in term four"}, False),
-    ({"minor": "_nope", "requirement": 0, "add": ["50.001"], "quote": "Students must take 50.001 in term four"}, False),
+# plausible. The second value is the codes that survive: [] is a refusal.
+MQ = "Students must take 50.001 in term four"
+SELF_CHECK_MINORS: list[tuple[dict, list[str]]] = [
+    ({"minor": "_m", "requirement": 0, "add": ["50.001"], "quote": MQ}, ["50.001"]),
+    ({"minor": "_m", "requirement": 0, "add": ["50.001"], "quote": "this whole sentence is not on the page at all"}, []),
+    ({"minor": "_m", "requirement": 9, "add": ["50.001"], "quote": MQ}, []),
+    ({"minor": "_m", "requirement": 0, "add": ["50.002"], "quote": MQ}, []),
+    ({"minor": "_m", "requirement": 0, "add": ["99.123"], "quote": MQ}, []),
+    ({"minor": "_m", "requirement": 0, "add": [], "quote": MQ}, []),
+    ({"minor": "_nope", "requirement": 0, "add": ["50.001"], "quote": MQ}, []),
     # all-mandatory group: adding to it would let a student skip 50.005
-    ({"minor": "_m", "requirement": 1, "add": ["50.001"], "quote": "Students must take 50.001 in term four"}, False),
+    ({"minor": "_m", "requirement": 1, "add": ["50.001"], "quote": MQ}, []),
     # a bare code is not a quote, however true it is
-    ({"minor": "_m", "requirement": 0, "add": ["50.001"], "quote": "50.001"}, False),
+    ({"minor": "_m", "requirement": 0, "add": ["50.001"], "quote": "50.001"}, []),
+
+    # From here on, `_h` is a HASS-style electives table, its rows copied from
+    # the live minor pages. Each case names the refresh refusal it stands for.
+    # minor-hcd: a code and its own title is a table row, and a row is evidence
+    ({"minor": "_h", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, ["02.176"]),
+    ({"minor": "_h", "requirement": 0, "add": ["02.218"], "quote": "02.218TS Introduction to Psychology"}, ["02.218"]),
+    # ...but only the whole title of THAT mod, never a run of codes
+    ({"minor": "_h", "requirement": 0, "add": ["02.176"], "quote": "02.176 02.217 02.223"}, []),
+    ({"minor": "_h", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective"}, []),
+    ({"minor": "_h", "requirement": 0, "add": ["02.217"], "quote": "02.176 Collective Behavior"}, []),
+    # minor-hcd and minor-pbm: one quote over several codes keeps the one it
+    # names and drops the rest, instead of refusing all of them
+    ({"minor": "_h", "requirement": 0, "add": ["02.176", "10.028"], "quote": "02.176 Collective Behavior"}, ["02.176"]),
+    ({"minor": "_h", "requirement": 0, "add": ["02.217", "02.223", "10.028"],
+      "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
+    # minor-dts: a quote per code, so a long table is quoted a row at a time
+    ({"minor": "_h", "requirement": 0, "add": ["02.217", "02.223"],
+      "quotes": {"02.217": "02.217 Gender Sexuality and Society", "02.223": "02.223 Business ethics"}},
+     ["02.217", "02.223"]),
+    # ...and each of those quotes is held to the page on its own
+    ({"minor": "_h", "requirement": 0, "add": ["02.217", "02.223"],
+      "quotes": {"02.217": "02.217 Gender Sexuality and Society",
+                 "02.223": "02.223 Business ethics and management"}}, ["02.217"]),
+    ({"minor": "_h", "requirement": 0, "add": ["02.223"],
+      "quotes": {"02.223": "02.217 Gender Sexuality and Society"}}, []),
+    # minor-ai: a code the group already holds is dropped, the new one kept
+    ({"minor": "_h", "requirement": 0, "add": ["02.174", "02.176"],
+      "quote": "02.174TS The Design of Digital Platforms 02.176 Collective Behavior"}, ["02.176"]),
+    # minor-aai: every code already held is still nothing to write
+    ({"minor": "_h", "requirement": 0, "add": ["02.174", "02.179"],
+      "quote": "02.174TS The Design of Digital Platforms 02.176 Collective Behavior"}, []),
+    # The Analytics and AI page: "Strongly recommended: 10.020 ...". A quote
+    # starting at the code cuts the hedge off; the page still has it.
+    ({"minor": "_h", "requirement": 0, "add": ["10.020"], "quote": "10.020 Data Driven World Mandatory: 40.002"}, []),
+    ({"minor": "_h", "requirement": 0, "add": ["10.020"], "quote": "10.020 Data Driven World"}, []),
+    ({"minor": "_h", "requirement": 0, "add": ["10.022"], "quote": "10.022 Modelling Uncertainty"}, []),
+    # The AI page: "strongly encouraged" is a hedge inside the quote
+    ({"minor": "_h", "requirement": 0, "add": ["10.020"],
+      "quote": "Students are strongly encouraged to take 10.020 Data Driven World to prepare."}, []),
+
+    # The SECOND row under a hedged heading. The look-back stops at the first
+    # row's code, so only the heading itself can disown it; each page is in
+    # PAGES_HEADED below.
+    ({"minor": "_pre", "requirement": 0, "add": ["10.022"], "quote": "10.022 Modelling Uncertainty"}, []),
+    ({"minor": "_rec", "requirement": 0, "add": ["10.022"], "quote": "10.022 Modelling Uncertainty"}, []),
+    ({"minor": "_not", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, []),
+    # ...and a newer heading between the code and the hedged one wins
+    ({"minor": "_pre", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, ["02.176"]),
+    # A hedge inside the look-back, but behind an earlier code and a plain
+    # heading: the look-back has to stop at that code or it refuses an elective.
+    ({"minor": "_cut", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, ["02.223"]),
+    # A hedge that ends the previous sentence is not part of the next heading.
+    ({"minor": "_sen", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
+    # A colon inside a row's title is not a heading, or the row after it is
+    # read as listed under "Shaping Futures" and the hedge above both is lost.
+    ({"minor": "_ttl", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    # ...while a real heading after such a title still wins over the hedge
+    ({"minor": "_ttl", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, ["02.223"]),
+    # A hedged list longer than any fixed look-back still disowns its last row.
+    ({"minor": "_long", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, []),
+    # A colon heads a list only when its label names one. Each page below has a
+    # colon that is not a heading sitting between a row and the heading above
+    # it: a title the page shortened, a note, a parenthesis, a URL, a title with
+    # two colons in it, a title whose record has none.
+    ({"minor": "_short", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_note", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, []),
+    ({"minor": "_term", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_url", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_two", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_rec_ttl", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    # ...and a long heading is read whole, not from its last 40 characters
+    ({"minor": "_wordy", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, []),
+    # A row's own note in brackets is not the next row's heading
+    ({"minor": "_paren", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
+    # A shortened title does not hide the real heading after it
+    ({"minor": "_short_ok", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"},
+     ["02.176"]),
+    # minor-aai: "Mandatory:" after "Strongly recommended:" is a heading
+    ({"minor": "_man", "requirement": 0, "add": ["40.002"], "quote": "40.002 Optimisation"}, ["40.002"]),
+    ({"minor": "_t_core", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_t_elec", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_t_list", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_t_nc", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_score", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_nest", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
 ]
+PAGES_HEADED = {
+    "_pre": "Prerequisites: 10.020 Data Driven World 10.022 Modelling Uncertainty "
+            "Electives: 02.176 Collective Behavior",
+    "_rec": "Strongly recommended: 10.020 Data Driven World 10.022 Modelling Uncertainty "
+            "Electives: 02.176 Collective Behavior",
+    "_not": "The following do not count towards the minor: 02.176 Collective Behavior "
+            "02.217 Gender Sexuality and Society",
+    "_cut": "Recommended: 02.176 Collective Behavior Electives: 02.223 Business ethics",
+    "_sen": "Core: 02.174 The Design of Digital Platforms is optional. "
+            "Electives: 02.176 Collective Behavior 02.217 Gender Sexuality and Society",
+    "_ttl": "Strongly recommended: 02.140TS Shaping Futures: Innovation, Work and Society "
+            "02.176 Collective Behavior 02.217 Gender Sexuality and Society "
+            "Electives: 02.223 Business ethics",
+    "_long": "The following do not count towards the minor: 02.101 Darwin and Design "
+             "02.102 The World Since 1400 02.109 Ethics of Leadership 02.112 Space and Power "
+             "02.113 The Laboratory of the Mind 02.115 Global Shakespeares 02.121 The Question "
+             "of Being 02.132 Being and Time 02.135 The Question of Technology 02.136 Lyric "
+             "Poetry 02.176 Collective Behavior 02.223 Business ethics",
+    "_short": "Electives: 02.140 Shaping Futures Strongly recommended: 10.020 Data Driven World "
+              "02.176 Collective Behavior",
+    "_note": "Strongly recommended: 02.176 Collective Behavior. Note: offered in Term 6 only "
+             "02.217 Gender Sexuality and Society",
+    "_term": "Strongly recommended: 10.020 Data Driven World (Term: 4) 02.176 Collective Behavior",
+    "_paren": "Electives: 02.176 Collective Behavior (prerequisite: 02.001) "
+              "02.217 Gender Sexuality and Society",
+    "_wordy": "Please note that these mods do not count toward fulfilment of the minor's "
+              "requirements: 02.176 Collective Behavior 02.217 Gender Sexuality and Society",
+    "_short_ok": "Strongly recommended: 02.140 Shaping Futures Electives: 02.176 Collective Behavior",
+    "_url": "Strongly recommended (see the HASS site for the full list of offerings this year, "
+            "https://hass.sutd.edu.sg): 02.176 Collective Behavior",
+    "_rec_ttl": "Strongly recommended: 02.223 Business Ethics: Theory and Practice "
+                "02.176 Collective Behavior",
+    "_two": "Strongly recommended: 02.167HT Special Topic: Fashion: East and West "
+            "02.176 Collective Behavior",
+    "_man": "Strongly recommended: 10.020 Data Driven World Mandatory: 40.002 Optimisation",
+    "_t_core": "Strongly recommended: 02.300 Core Studio: Making 02.176 Collective Behavior",
+    "_t_elec": "Strongly recommended: 02.301 Elective Topics in History: Empire 02.176 Collective Behavior",
+    "_t_list": "Strongly recommended: 02.304 Listening: Sound Studies 02.176 Collective Behavior",
+    "_t_nc": "The following do not count towards the minor: 02.302 Group Dynamics: Teams at Work "
+             "02.176 Collective Behavior",
+    "_score": "Strongly recommended: 10.020 Data Driven World. Minimum score: 70 02.176 Collective Behavior",
+    "_nest": "Electives: 02.176 Collective Behavior (prerequisite (or equivalent): 02.001) "
+             "02.217 Gender Sexuality and Society",
+}
+PAGE_H = ("Prerequisite: 10.022 Modelling Uncertainty Strongly recommended: 10.020 Data Driven "
+          "World Mandatory: 40.002 Optimisation Students are strongly encouraged to take 10.020 "
+          "Data Driven World to prepare. Electives: 02.174TS The Design "
+          "of Digital Platforms 02.176 Collective Behavior 02.217 Gender Sexuality and Society "
+          "02.218TS Introduction to Psychology 02.223 Business ethics 10.028 Introduction to "
+          "Quantitative & Qualitative Research Methods See also 02.176 02.217 02.223.")
+# The records' own titles as they stood, so a rename in /data cannot move a case.
+NAMES_H = {
+    "02.140": "Shaping Futures: Innovation, Work and Society",
+    "02.167": "Fashion: East and West (Special Topics)",
+    "02.174": "The Design of Digital Platforms", "02.176": "Collective Behavior",
+    "02.217": "Gender, Sexuality and Society", "02.218": "Introduction to Psychology",
+    "02.223": "Business Ethics", "10.020": "Data Driven World",
+    "10.022": "Modelling Uncertainty",
+    "10.028": "Introduction to Qualitative & Quantitative Research Methods",
+    "40.002": "Optimisation",
+}
 
 
 def self_check() -> int:
@@ -816,13 +1149,19 @@ def self_check() -> int:
     book_ids = {"_m": {"id": "_m", "requirements": [
         {"label": "electives", "count": 1, "anyOf": ["50.002", "50.003"]},
         {"label": "core", "count": 1, "anyOf": ["50.005"]},
+    ]}, "_h": {"id": "_h", "requirements": [
+        {"label": "electives", "count": 1, "anyOf": ["02.174", "02.179"]},
     ]}}
-    by_id = {"_m": {"id": "_m", "page_text": "Students   MUST take 50.001 in term four, and then one elective."}}
+    by_id = {"_m": {"id": "_m", "page_text": "Students   MUST take 50.001 in term four, and then one elective."},
+             "_h": {"id": "_h", "page_text": PAGE_H}}
+    for mid, text in PAGES_HEADED.items():
+        book_ids[mid] = book_ids["_h"]
+        by_id[mid] = {"id": mid, "page_text": text}
     for edit, want in SELF_CHECK_MINORS:
-        got, why = validate_minor(edit, by_id, book_ids, codes)
+        got, dropped, why = validate_minor(edit, by_id, book_ids, codes, NAMES_H.get)
         if got != want:
             bad += 1
-            print(f"FAIL {edit} -> {got} ({why or 'accepted'}), wanted {want}")
+            print(f"FAIL {edit} -> {got} ({why or dropped or 'accepted'}), wanted {want}")
 
     # The shape a real refresh returned: one id repeated, one sent id never
     # answered, plus an id nobody sent.
@@ -949,11 +1288,20 @@ def run_minors(path, report, args, codes):
         providers.add(provider)
         for edit in parsed.get("edits") or []:
             answered.add(str(edit.get("minor", "")))
-            ok, why = validate_minor(edit, by_id, book_ids, codes)
-            if ok:
-                accepted.append((edit, "would write" if args.dry_run else apply_minor(edit, book)))
-            else:
-                rejected.append((edit, why))
+            kept, dropped, why = validate_minor(edit, by_id, book_ids, codes)
+            quotes = edit.get("quotes") if isinstance(edit.get("quotes"), dict) else {}
+            if why:
+                shown = edit.get("quote") or " / ".join(str(q) for q in quotes.values())
+                rejected.append((dict(edit, quote=shown), why))
+                continue
+            evidence = lambda c: str(quotes.get(c) or edit.get("quote") or "")  # noqa: E731
+            # A dropped code is its own row, with the quote it was judged on,
+            # so a refusal reads the same whether its edit partly went through.
+            for c, reason in dropped:
+                rejected.append((dict(edit, add=[c], quote=evidence(c)), reason))
+            if kept:
+                ok = dict(edit, add=kept, quotes={c: evidence(c) for c in kept})
+                accepted.append((ok, "would write" if args.dry_run else apply_minor(ok, book)))
         skipped += parsed.get("skipped") or []
     judged = verdicts(skipped, list(by_id), answered, unanswered, "minor")
 
@@ -969,8 +1317,9 @@ def run_minors(path, report, args, codes):
         group = (book_ids.get(edit["minor"], {}).get("requirements") or [{}])[edit["requirement"]]
         report += [
             f"**{edit['minor']}** + `{', '.join(edit['add'])}` "
-            f"to \"{group.get('label', edit['requirement'])}\" ({outcome})",
-            "", f"> {str(edit.get('quote', '')).strip()}",
+            f"to \"{group.get('label', edit['requirement'])}\" ({outcome})", "",
+            # Two trailing spaces: a line break, or the quotes run together.
+            *[f"> `{c}`: {' '.join(str(q).split())}  " for c, q in edit["quotes"].items()],
             "", str(edit.get("why", "")).strip(), "",
         ]
     if rejected:

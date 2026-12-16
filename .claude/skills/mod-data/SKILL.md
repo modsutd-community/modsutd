@@ -86,8 +86,8 @@ check every field against the others:
   Never invent, never estimate.
 - Facilities (`facility: true`): no capacity/heatmap expectations, grid
   cell shows the full `name`, excluded from the FREE filter.
-- `panoScenes` mirrors data/\_meta/virtualtour_scenes.md - update BOTH when
-  curating a new scene mapping.
+- `panoScenes` lives in the venue file and nowhere else; there is no second
+  copy to keep in step. What it holds: `docs/data-format.md`.
 
 ## Workflow
 
