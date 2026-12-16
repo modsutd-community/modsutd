@@ -19,6 +19,7 @@
   "corequisites": [],
   "schedules": [],
   "tags": [
+    "Term 8",
     "Elective / Technical Elective",
     "Artificial Intelligence",
     "Data Analytics",
@@ -26,7 +27,8 @@
     "IoT And Intelligent Systems",
     "Security",
     "Software Engineering",
-    "Visual Analytics And Computing"
+    "Visual Analytics And Computing",
+    "ISTD"
   ],
   "sourceUrl": "https://www.sutd.edu.sg/course/01-116-ai-for-healthcare/"
 }
