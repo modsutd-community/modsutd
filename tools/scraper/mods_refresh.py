@@ -562,8 +562,15 @@ def proposal_sections(p: dict) -> list[str]:
             else:
                 head = (f"**{e.get('minor', '?')}** + `{joined(e.get('add'))}` "
                         f"to requirement group {e.get('requirement', '?')}")
-            out += [f"{head} ({e.get('outcome', '?')})", "",
-                    f"> {cell(e.get('quote', ''))}", "", cell(e.get("why", "")), ""]
+            # A minor edit carries one quote per code it adds, and a reader has
+            # to see which line of the page vouches for which code. The two
+            # trailing spaces are a markdown line break; without them the
+            # quotes run together into one paragraph.
+            quotes = e.get("quotes") if isinstance(e.get("quotes"), dict) else {}
+            said = ([f"> `{c}`: {cell(q)}  " for c, q in quotes.items()]
+                    or [f"> {cell(e.get('quote', ''))}"])
+            out += [f"{head} ({e.get('outcome', '?')})", "", *said,
+                    "", cell(e.get("why", "")), ""]
     if rejected:
         out += ["### Proposals dropped by validation", "",
                 "A model proposed these and the validator refused them, so nothing was "
@@ -1086,6 +1093,14 @@ def self_check() -> int:
         {"edit": {"minor": "minor-ai", "add": [50037], "requirement": 1}, "why": "x"}]}}
     check("a list of ints from a step's JSON does not raise",
           "50037" in quick(proposed=odd))
+
+    per_code = {"minors": {"accepted": [{
+        "minor": "minor-pbm", "add": ["02.217", "02.223"], "requirement": 4, "outcome": "staged",
+        "quotes": {"02.217": "02.217 Gender Sexuality and Society",
+                   "02.223": "02.223 Business ethics"}}], "rejected": []}}
+    body = quick(proposed=per_code)
+    check("an accepted minor edit shows which page row vouches for each code",
+          "`02.217`: 02.217 Gender" in body and "`02.223`: 02.223 Business" in body, body)
 
     refused = {"prereqs": {"accepted": [], "rejected": [{"edit": {
         "code": "50.001", "field": "prereqTree", "value": {"or": ["10.014", "10.027"]},
