@@ -259,18 +259,45 @@ DISOWNING = HEDGES + ("prerequisite", "not count")
 # code is what lets a table's second row through, and it also cuts off the
 # heading both rows sit under: in "Prerequisites: 10.020 Data Driven World
 # 10.022 Modelling Uncertainty" the window for 10.022 is "Data Driven World".
-# So the page is also read back to the nearest colon, up to HEADING_BACK_CHARS,
-# and the label in front of it is judged. The NEAREST colon, so a newer
-# "Electives:" between the code and an older hedged heading wins. The label is
-# at most HEADING_LABEL_CHARS and is cut at a code or a sentence end inside it,
-# so the tail of the previous row or sentence is not read as the heading.
-HEADING_BACK_CHARS = 250
+# So the page is also read back to the nearest colon, and the label in front of
+# it is judged. The NEAREST colon, so a newer "Electives:" between the code and
+# an older hedged heading wins. The label is at most HEADING_LABEL_CHARS and is
+# cut at a code or a sentence end inside it, so the tail of the previous row or
+# sentence is not read as the heading.
+# There is no limit on how far back: a hedged or "do not count" list can be any
+# length, and a cap shorter than the list accepts every row past it.
 HEADING_LABEL_CHARS = 40
+# A colon inside a mod's title ("02.140TS Shaping Futures: Innovation, Work and
+# Society") is not a heading, or every row after it would be read as listed
+# under "Shaping Futures" and the hedge above the list lost. A colon is taken
+# as a title's when a code sits within TITLE_COLON_CHARS before it (and after
+# the previous colon or sentence end) and that mod's record title has a colon
+# or there is no record. A code whose title has none cannot own the colon, which
+# is what keeps "10.022 Modelling Uncertainty Electives:" a heading. The page's
+# wording of a title drifts from the record's ("Attention Economics" for
+# "Attention Economies"), so the title is not matched word for word.
+TITLE_COLON_CHARS = 80
 
 
-def heading_of(before: str) -> str:
+def record_name(code: str) -> str:
+    return str(load_record(code).get("name") or "")
+
+
+def title_colon(upto: str, names) -> bool:
+    seg = upto[-TITLE_COLON_CHARS:]
+    seg = seg[seg.rfind(":") + 1:].rsplit(". ", 1)[-1]
+    found = list(ANY_CODE.finditer(seg))
+    if not found:
+        return False
+    name = names(found[-1].group(0))
+    return not name or ":" in name
+
+
+def heading_of(before: str, names=record_name) -> str:
     """The label of the nearest `Label:` heading at the end of `before`."""
-    colon = before.rfind(":", max(0, len(before) - HEADING_BACK_CHARS))
+    colon = before.rfind(":")
+    while colon >= 0 and title_colon(before[:colon], names):
+        colon = before.rfind(":", 0, colon)
     if colon < 0:
         return ""
     label = before[max(0, colon - HEADING_LABEL_CHARS): colon]
@@ -280,7 +307,7 @@ def heading_of(before: str) -> str:
     return label.rsplit(". ", 1)[-1]
 
 
-def lead_in(page: str, quote: str, code: str) -> str:
+def lead_in(page: str, quote: str, code: str, names=record_name) -> str:
     """Empty when nothing just before `code` on the page disowns it."""
     p, q, c = norm(page), norm(quote), code.lower()
     at, i = p.find(q), q.find(c)
@@ -293,7 +320,7 @@ def lead_in(page: str, quote: str, code: str) -> str:
     for term in DISOWNING:
         if term in window:
             return f"the page says {term!r} just before {code}"
-    label = heading_of(p[:at + i])
+    label = heading_of(p[:at + i], names)
     for term in DISOWNING:
         if term in label:
             return f"{code} is listed under {label.strip()!r}, which says {term!r}"
@@ -405,7 +432,7 @@ def validate_minor(edit: dict, by_id: dict, book_ids: dict, codes: set[str],
     `names` maps a code to its record's title; the self-check passes a fixed
     one so its cases outlive a rename in /data.
     """
-    names = names or (lambda c: str(load_record(c).get("name") or ""))
+    names = names or record_name
     mid = str(edit.get("minor", ""))
     add = edit.get("add")
 
@@ -454,7 +481,7 @@ def validate_minor(edit: dict, by_id: dict, book_ids: dict, codes: set[str],
         elif norm(quote) not in norm(page):
             why = "quote is not in the page text this minor was reported with"
         else:
-            why = lead_in(page, quote, c)
+            why = lead_in(page, quote, c, names)
         if why:
             dropped.append((c, why))
         else:
@@ -946,6 +973,13 @@ SELF_CHECK_MINORS: list[tuple[dict, list[str]]] = [
     # A hedge that ends the previous sentence is not part of the next heading.
     ({"minor": "_sen", "requirement": 0, "add": ["02.217"],
       "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
+    # A colon inside a row's title is not a heading, or the row after it is
+    # read as listed under "Shaping Futures" and the hedge above both is lost.
+    ({"minor": "_ttl", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    # ...while a real heading after such a title still wins over the hedge
+    ({"minor": "_ttl", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, ["02.223"]),
+    # A hedged list longer than any fixed look-back still disowns its last row.
+    ({"minor": "_long", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, []),
 ]
 PAGES_HEADED = {
     "_pre": "Prerequisites: 10.020 Data Driven World 10.022 Modelling Uncertainty "
@@ -957,6 +991,14 @@ PAGES_HEADED = {
     "_cut": "Recommended: 02.176 Collective Behavior Electives: 02.223 Business ethics",
     "_sen": "Core: 02.174 The Design of Digital Platforms is optional. "
             "Electives: 02.176 Collective Behavior 02.217 Gender Sexuality and Society",
+    "_ttl": "Strongly recommended: 02.140TS Shaping Futures: Innovation, Work and Society "
+            "02.176 Collective Behavior 02.217 Gender Sexuality and Society "
+            "Electives: 02.223 Business ethics",
+    "_long": "The following do not count towards the minor: 02.101 Darwin and Design "
+             "02.102 The World Since 1400 02.109 Ethics of Leadership 02.112 Space and Power "
+             "02.113 The Laboratory of the Mind 02.115 Global Shakespeares 02.121 The Question "
+             "of Being 02.132 Being and Time 02.135 The Question of Technology 02.136 Lyric "
+             "Poetry 02.176 Collective Behavior 02.223 Business ethics",
 }
 PAGE_H = ("Prerequisite: 10.022 Modelling Uncertainty Strongly recommended: 10.020 Data Driven "
           "World Mandatory: 40.002 Optimisation Students are strongly encouraged to take 10.020 "
@@ -966,6 +1008,7 @@ PAGE_H = ("Prerequisite: 10.022 Modelling Uncertainty Strongly recommended: 10.0
           "Quantitative & Qualitative Research Methods See also 02.176 02.217 02.223.")
 # The records' own titles as they stood, so a rename in /data cannot move a case.
 NAMES_H = {
+    "02.140": "Shaping Futures: Innovation, Work and Society",
     "02.174": "The Design of Digital Platforms", "02.176": "Collective Behavior",
     "02.217": "Gender, Sexuality and Society", "02.218": "Introduction to Psychology",
     "02.223": "Business Ethics", "10.020": "Data Driven World",
