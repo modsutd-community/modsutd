@@ -110,7 +110,7 @@ jobs:
             - name: Get PR context
               id: pr
               if: github.event_name == 'issue_comment'
-              uses: actions/github-script@v7
+              uses: actions/github-script@v9
               with:
                   script: |
                       const { data: pullRequest } = await github.rest.pulls.get({
@@ -200,7 +200,7 @@ jobs:
               run: |
                   state="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .state)" || state=open
                   echo "open=$([ "$state" = closed ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
               if: steps.live.outputs.open == 'true'
               with:
                   persist-credentials: false
