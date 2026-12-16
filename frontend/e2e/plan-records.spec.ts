@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { hoverUntil } from './support/hoverCard';
 import { ensurePanel } from './support/panels';
@@ -10,11 +12,42 @@ import { ensurePanel } from './support/panels';
 // Software Construction" (T5, prereq 50.001). NOT 50.004: SUTD's page for it
 // lists the CTD pair, not 50.001, so it can no longer stand for "needs another
 // pillar mod".
-// 01.101 "Technologies for Sustainable Global Health" (T7, no prereqs) is
-// the ONE mod whose page publishes a Learning-assessment table, so it
-// carries the official-grading prefill coverage (Quiz-1/Quiz-2, 20% each);
+// 01.101 (T7, no prereqs) is the ONE mod whose page publishes a
+// Learning-assessment table, so it carries the official-grading prefill
+// coverage. Its name and rows are read from /data rather than written here:
+// the monthly refresh copies SUTD's wording, and a test that names "Quiz-1"
+// goes red the month SUTD writes "Quiz-1 (cheat sheet allowed)" with the data
+// still right.
 // 02.001 "Global Humanities…" as a T1 HASS choice; 03.007A + "Calculus" in
 // the AY2026 core.
+
+// /data, not the built bundle: the bundle is generated from it, and the repo
+// file is the one a reader opens to see why this test chose what it chose.
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DATA_MODS = path.resolve(HERE, '..', '..', 'data', 'mods');
+
+interface GradingRow {
+  name: string;
+  percentage: number;
+}
+interface OfficialRecord {
+  name: string;
+  grading: { components: GradingRow[] };
+}
+
+async function officialRecord(file: string): Promise<OfficialRecord> {
+  return JSON.parse(await readFile(path.join(DATA_MODS, `${file}.json`), 'utf-8')) as OfficialRecord;
+}
+
+// By weight, not by position or wording: a refresh that splits participation
+// into three rows moves every index after it, and the heaviest rows are the
+// ones a rewording is least likely to merge away. The score entered is two
+// below the max, so a row needs a max of at least 3.
+function heaviestTwo(rows: GradingRow[]): [GradingRow, GradingRow] {
+  const [a, b] = [...rows].sort((x, y) => y.percentage - x.percentage);
+  if (!a || !b || b.percentage < 3) throw new Error('01.101 no longer has two graded rows to test against');
+  return [a, b];
+}
 
 test.describe('plan + records', () => {
   test.beforeEach(async ({ page }) => {
@@ -86,6 +119,7 @@ test.describe('plan + records', () => {
 
   test('the hover card stays open long enough to use - records live there', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'hover cards are the desktop affordance; mobile long-presses');
+    const official = await officialRecord('01_101');
 
     const cat = page.locator('[data-panel="cat"]');
     const ins = page.locator('[data-panel="mod"]');
@@ -99,37 +133,48 @@ test.describe('plan + records', () => {
     await tt.getByRole('button', { name: 'plan', exact: true }).click();
 
     // Hover the chip; the card must survive the pointer traveling into it
-    // (the regression: it used to vanish instantly). The header is the mod
-    // NAME - not "code · my record".
+    // (the regression: it used to vanish instantly).
     // Wait on the card's hook, not on its wording: a selector made of copy is
     // one rename away from a mystery failure. The wording is still under test,
     // one line down, where it is an assertion rather than a way of finding
     // something.
     await hoverUntil(tt.locator('[data-level="7"]').getByText('01.101'), tt.locator('[data-card]'));
-    // The header is the mod NAME - not "code · my record".
-    await expect(tt.getByText('Technologies for Sustainable Global Health')).toBeVisible();
-
-    // Components are prefilled from the OFFICIAL rubric - scores are POINTS
-    // out of each row's max (Quiz-1 is 20).
-    const quiz1 = page.getByLabel('Quiz-1 score for 01.101');
-    await expect(quiz1).toBeVisible();
-    await quiz1.fill('18');
-    // Raw-mark fractions convert in place to points: 30/50 of a 20 → 12.
-    const quiz2 = page.getByLabel('Quiz-2 score for 01.101');
-    await quiz2.fill('30/50');
-    await expect(quiz2).toHaveValue('12');
-    // Footer sums sit under their columns: max 100%, attained 18+12 = 30%.
     const card = tt.locator('[data-card]');
-    await expect(card.getByText('100%', { exact: true })).toBeVisible();
-    await expect(card.getByText('30%', { exact: true })).toBeVisible();
+    // The header is the mod NAME - not "code · my record".
+    await expect(card.getByText(official.name, { exact: true })).toBeVisible();
+
+    // Components are prefilled from the OFFICIAL rubric under its own names,
+    // which is why each label is built from the record. Scores are POINTS out
+    // of each row's max.
+    const rows = official.grading.components;
+    const [a, b] = heaviestTwo(rows);
+    const scoreA = a.percentage - 2;
+    // exact: a label match is otherwise a substring, and "deliverable I score"
+    // must not find "deliverable II score".
+    const fieldA = card.getByLabel(`${a.name} score for 01.101`, { exact: true });
+    await expect(fieldA).toBeVisible();
+    await fieldA.fill(String(scoreA));
+    // Raw-mark fractions convert in place to points: 30/50 of a 20 is 12.
+    const pointsB = Math.round(b.percentage * 0.6 * 10) / 10;
+    const fieldB = card.getByLabel(`${b.name} score for 01.101`, { exact: true });
+    await fieldB.fill('30/50');
+    await expect(fieldB).toHaveValue(String(pointsB));
+    // Footer sums sit under their columns: the max is every row's weight, the
+    // attained is the two scores just entered. Equal sums would let one
+    // assertion pass on the other's cell.
+    const maxTotal = rows.reduce((s, c) => s + c.percentage, 0);
+    const attained = Math.round((scoreA + pointsB) * 10) / 10;
+    expect(attained).not.toBe(maxTotal);
+    await expect(card.getByText(`${maxTotal}%`, { exact: true })).toBeVisible();
+    await expect(card.getByText(`${attained}%`, { exact: true })).toBeVisible();
 
     // Garbage (or more than the max) goes red without clobbering the score.
-    await quiz1.fill('99');
-    await expect(quiz1).toHaveAttribute('aria-invalid', 'true');
-    await quiz1.fill('18');
-    await expect(quiz1).toHaveAttribute('aria-invalid', 'false');
+    await fieldA.fill(String(a.percentage + 1));
+    await expect(fieldA).toHaveAttribute('aria-invalid', 'true');
+    await fieldA.fill(String(scoreA));
+    await expect(fieldA).toHaveAttribute('aria-invalid', 'false');
 
-    await page.getByLabel('component 1 name for 01.101').fill('Participation (rescoped)');
+    await card.getByLabel('component 1 name for 01.101').fill('Participation (rescoped)');
     await page.getByLabel('notes for 01.101').fill('shark tank pitch week 13');
 
     // Reload → persisted. (The tt panel layout persists as open, so no
