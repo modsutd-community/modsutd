@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { LIST_PASTE as PASTE, startInTerm } from './support/term';
 
 // A contribution has to be visible before the build that ships it, and it has
 // to STAY visible across a reload - it lives in localStorage precisely so the
@@ -6,16 +7,9 @@ import { test, expect } from '@playwright/test';
 const KEY = 'modsutd.timetable.consent.v3';
 const STORE = 'modsutd.contributed.v3';
 
-const PASTE = `
-01.106 - Engineering Management
-1010 LE01 Lecture
-   Mo 09:00 - 11:00 2.101
-       Prof. Test Fixture
-   01/09/2026 - 13/12/2026
-`;
-
 test.describe('contributed overlay', () => {
   test.beforeEach(async ({ page }) => {
+    await startInTerm(page);
     await page.route('**/api/contribute', (r) => r.fulfill({ json: { ok: true } }));
     await page.goto('/timetable');
     await page.evaluate((k) => localStorage.setItem(k, 'yes'), KEY);
@@ -49,7 +43,9 @@ test.describe('contributed overlay', () => {
   // build, and nothing needs it.
   test('offers the heatmap and the chat straight away', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'same component in the mobile sheet');
-    await page.route('**/data/term-window.json', (r) =>
+    // A regex, so it also catches the copy read from main: see stub() in
+    // telegram-button.spec.ts.
+    await page.route(/term-window\.json/, (r) =>
       r.fulfill({ json: { start: '2026-01-01', end: '2099-01-01' } }));
     await page.route(/telegram-groups\.json/, (r) => r.fulfill({
       json: { '01.106': { linkEnc: 'v1:stub:stub', title: 'x', created: '2026-07', expires: '2099-01-01' } },
