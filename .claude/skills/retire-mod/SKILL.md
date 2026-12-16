@@ -6,8 +6,7 @@ description: Retire a mod SUTD no longer offers - mark it, keep its history, and
 # Retiring a mod
 
 SUTD drops mods occasionally. 10.009 The Digital World became 10.014, which became
-10.025, which became a mod with no number yet. 40.014 was replaced by
-40.018.
+10.025, which became a mod with no number yet.
 
 **Never delete the file.** A student on an older cohort took that mod, their
 saved plan still names it, its code is still a prerequisite of something, and
@@ -31,7 +30,7 @@ agent's word and had to be restored, because `/course/20-099-urban-sketching/`
 is in the sitemap.
 
 Nothing there? Confirm the mod page 404s directly, and check whether a
-successor code exists (`40.014` -> `40.018`).
+successor code exists.
 
 ## 2. Mark it
 
@@ -47,7 +46,7 @@ are defined.
 
 If a successor exists, say so in the description rather than inventing a field:
 
-> Superseded by 40.018 Engineering Systems Architecture.
+> Superseded by <code> <name of the new mod>.
 
 ## 3. Close its review thread
 

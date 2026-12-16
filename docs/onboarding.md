@@ -156,7 +156,7 @@ Repeatable procedures live in `.claude/skills/`. Both human developers and AI as
 - **What it does**: Archives a discontinued mod.
 - **Constraint**: Hides the mod from new searches while keeping it intact for students who completed it in previous years.
 - **Worked Example**:
-  `data/mods/40_014.json`, retired in favour of 40.018, carries one extra field. A successor goes in the description, not in a field of its own ([data-format.md](data-format.md)):
+  `data/mods/40_014.json`, retired, carries one extra field. A successor goes in the description, not in a field of its own ([data-format.md](data-format.md)):
   ```json
   "retired": true
   ```
