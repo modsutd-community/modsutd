@@ -6,7 +6,8 @@ merges what it finds into /data/mods/:
 
 * existing mods  -> tags, sourceUrl and term follow the page (term only when
   the page names one), the description is filled ONLY when the repo's is
-  empty, and grading/workload are replaced when the page publishes them.
+  empty, and grading/workload are replaced when the page publishes them
+  (grading only when its rows add up, see assessment_grading).
   Schedules, credits and prerequisites are never touched.
 * new mods       -> full JSON validated through schema.Mod before writing.
 
@@ -299,35 +300,13 @@ def parse_page(html: str, code: str, slug_suffix: str) -> dict:
                 "source": "official",
             }
 
-    # 'Learning assessment' table (verified on 01-101): leaf <tr>s are
-    # (Component | Week | Percentage); group headers are <th colspan> rows
-    # and the Total row is skipped. Official grading beats placeholders.
-    grading = None
+    grading, grading_refused = None, None
     for heading in main.find_all(HEADING_TAGS):
         if not ASSESSMENT_HEADING_RE.match(heading.get_text(" ", strip=True)):
             continue
         table = heading.find_next("table")
-        if table is None:
-            break
-        components = []
-        for tr in table.find_all("tr"):
-            tds = tr.find_all("td")
-            if len(tds) < 2:  # group headers (th colspan) and empty rows
-                continue
-            comp_name = tds[0].get_text(" ", strip=True)
-            pct_text = tds[-1].get_text(" ", strip=True)
-            if not comp_name or comp_name.lower() == "total":
-                continue
-            pm = re.fullmatch(r"(\d{1,3})(?:\.\d+)?\s*%?", pct_text)
-            if not pm:
-                continue
-            pct = int(pm.group(1))
-            if 0 < pct <= 100:
-                components.append({"name": comp_name, "percentage": pct})
-        total = sum(c["percentage"] for c in components)
-        # Sanity: a real rubric lands near 100 once group headers are skipped.
-        if components and 80 <= total <= 120:
-            grading = {"components": components, "source": "official"}
+        if table is not None:
+            grading, grading_refused = assessment_grading(table)
         break
 
     return {
@@ -338,8 +317,55 @@ def parse_page(html: str, code: str, slug_suffix: str) -> dict:
         "credits": credits,
         "tags": tags,
         "grading": grading,
+        "gradingRefused": grading_refused,
         "workload": workload,
     }
+
+
+def assessment_grading(table) -> tuple[dict | None, str | None]:
+    """Read a 'Learning assessment' table into grading, or say why not.
+
+    Leaf <tr>s are (Component | Week | Percentage); group headers are
+    <th colspan> rows. Returns (grading, None), or (None, reason) when the
+    rubric must not be written. None leaves the record's grading alone,
+    because merge_existing only replaces grading the page published.
+
+    The rubric has to add up EXACTLY: to the page's own Total row when it
+    prints one, else to 100. A row whose percentage does not parse ("10*",
+    "10 (group)") is dropped, and a near-100 window would pass what is left:
+    one such row writes a 90% rubric over a good one with nothing printed. A
+    row worth something that is not a share of the grade ("2% bonus" on
+    01-101) is outside the total on the page too, so it drops out cleanly.
+    """
+    components: list[dict] = []
+    stated: int | None = None
+    for tr in table.find_all("tr"):
+        tds = tr.find_all("td")
+        if len(tds) < 2:  # group headers (th colspan) and empty rows
+            continue
+        comp_name = tds[0].get_text(" ", strip=True)
+        pct_text = tds[-1].get_text(" ", strip=True)
+        if not comp_name:
+            continue
+        # Fractions are refused rather than truncated: the schema holds an
+        # int, and 12.5 read as 12 is a rubric that no longer adds up.
+        pm = re.fullmatch(r"(\d{1,3})\s*%?", pct_text)
+        if comp_name.lower() == "total":
+            stated = int(pm.group(1)) if pm else stated
+            continue
+        if not pm:
+            continue
+        pct = int(pm.group(1))
+        if 0 < pct <= 100:
+            components.append({"name": comp_name, "percentage": pct})
+    if not components:
+        return None, "the table has no component with a percentage"
+    total = sum(c["percentage"] for c in components)
+    want = stated if stated is not None else 100
+    if total != want:
+        return None, (f"its components add up to {total}, not the "
+                      f"{'Total row' if stated is not None else 'assumed'} {want}")
+    return {"components": components, "source": "official"}, None
 
 
 def page_tags(soup: BeautifulSoup) -> list[str]:
@@ -917,6 +943,11 @@ def main() -> int:
             print(f"[!] {code} parse failed: {exc}", file=sys.stderr)
             failed.append(code)
             continue
+        # A `[!]` line is what mods_refresh.py lifts into the refresh PR body;
+        # without it a refused rubric reads as a page that published none.
+        if parsed["gradingRefused"]:
+            print(f"[!] {code} grading not written, the record's is kept: "
+                  f"{parsed['gradingRefused']}", file=sys.stderr)
 
         if EXCLUDE_RE.search(" ".join(parsed["tags"])):
             skipped_excluded.append(code)
@@ -1480,6 +1511,41 @@ def self_check() -> int:
     if not done["written"] or "1 written" not in renames_headline(done, dry_run=False):
         fails.append(f"a written batch does not say so: {done}")
 
+    # The assessment table, through parse_page so the heading lookup is in the
+    # path. Row shapes are 01-101's own: a <th colspan> group header, a Total
+    # row, and a bonus row printed below the total.
+    def page_with(rows: list[tuple[str, str]], group: bool = False) -> str:
+        trs = "".join(f"<tr><td>{n}</td><td>1</td><td>{p}</td></tr>" for n, p in rows)
+        if group:
+            trs = "<tr><th colspan='3'>Project work (45%)</th></tr>" + trs
+        return ("<main><h1>01.101 Technologies for Sustainable Global Health</h1>"
+                "<h5>Learning assessment</h5><table>"
+                "<tr><th>Component</th><th>Week</th><th>Percentage (%)</th></tr>"
+                f"{trs}</table></main>")
+    quizzes = [("Quiz-1 (cheat sheet allowed)", "20"), ("Quiz-2 (cheat sheet allowed)", "20")]
+    for rows, group, want, why in [
+        (quizzes + [("Project", "45"), ("Peer reviews", "15"), ("Total", "100"),
+                    ("Course feedback survey", "2% bonus")], True, 100,
+         "01-101's shape is written, the bonus row left out"),
+        (quizzes + [("Project", "60")], False, 100, "no Total row, adds to 100"),
+        (quizzes + [("Project", "50"), ("Peer reviews", "10 (group)"), ("Total", "100")],
+         False, None, "a row whose percentage does not parse"),
+        (quizzes + [("Project", "50"), ("Peer reviews", "10*")], False, None,
+         "the same with no Total row to check against"),
+        ([("Quiz", "12.5"), ("Midterm", "12.5"), ("Project", "75")], False, None,
+         "a fraction is not truncated into a rubric that adds to 99"),
+        (quizzes + [("Project", "60"), ("Total", "105")], False, None,
+         "the page's own Total disagrees with its rows"),
+        ([("Total", "100")], False, None, "a table with no components"),
+    ]:
+        got = parse_page(page_with(rows, group), "01.101", "")
+        g = got["grading"]
+        total = sum(c["percentage"] for c in g["components"]) if g else None
+        if total != want:
+            fails.append(f"rubric, {why}: wrote {total}, want {want}")
+        if (g is None) != bool(got["gradingRefused"]):
+            fails.append(f"rubric, {why}: refused without a reason, or the reverse")
+
     if fails:
         print(f"self-check: {len(fails)} failure(s)")
         for f in fails:
@@ -1488,7 +1554,7 @@ def self_check() -> int:
     print("self-check: term_from_tags, page_term, refresh_existing and the term "
           "merge, the title strip, new-record sourceUrl, the (Elective) guard, "
           "the prefix gate, the admission re-check, the rename report, the run "
-          "tail and the review file behave")
+          "tail, the review file and the rubric sum guard behave")
     return 0
 
 
