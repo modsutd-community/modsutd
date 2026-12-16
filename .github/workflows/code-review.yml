@@ -10,11 +10,17 @@
 # may compile, install or run anything that came out of the pull request,
 # including its package manifests.
 #
-# The gemini job's Go build is not that, and the line is worth stating because
-# it looks like it. It clones a pinned commit of the reviewer's own upstream
-# and builds that; it never reads the checkout the action makes of the PR. The
-# job already ran third-party code before it existed, since the action installs
-# @alibaba-group/open-code-review@latest from npm, unpinned, on every run.
+# What it does run is third-party code holding that token: the action, and the
+# CLI the action installs from npm. Both are pinned, the action to a commit and
+# the CLI through `ocr_version`, so a run executes bytes somebody chose rather
+# than whatever upstream published that morning. Move them together: the
+# action's inputs and the CLI's flags change in the same upstream release.
+#
+# GitHub blocks pull_request_target on public repositories by default. Without
+# an Actions policy (Settings > Actions > Policies) allowing it for this file,
+# a pull request starts this workflow as a startup_failure with no jobs, and
+# nothing in this file can fix that. issue_comment is not blocked, so the
+# /open-code-review re-run still starts.
 name: OpenCodeReview PR Review
 
 concurrency:
@@ -215,7 +221,8 @@ jobs:
             - id: review
               continue-on-error: true
               if: steps.live.outputs.open == 'true'
-              uses: alibaba/open-code-review@main
+              # v1.13.6, with ocr_version below; see the header before moving it.
+              uses: alibaba/open-code-review@891df1b63f380845d882a289a67a6e36c331120c
               with:
                   llm_url: http://127.0.0.1:8081/v1/chat/completions
                   # The proxy runs with no api_keys configured, so it accepts
@@ -228,6 +235,7 @@ jobs:
                   # thinking" in under a second, and the run reads as "provider
                   # or subtask request failed" with no clue which field did it.
                   llm_extra_body: "{}"
+                  ocr_version: "1.13.6"
                   # A ceiling, not a target: a normal PR of a few dozen
                   # source files never reaches it. Past it the action stops
                   # dispatching, publishes what it already has and exits 0,
@@ -381,7 +389,8 @@ jobs:
             - id: review
               continue-on-error: true
               if: steps.live.outputs.open == 'true'
-              uses: alibaba/open-code-review@main
+              # v1.13.6, with ocr_version below; see the header before moving it.
+              uses: alibaba/open-code-review@891df1b63f380845d882a289a67a6e36c331120c
               with:
                   llm_url: https://api.groq.com/openai/v1/chat/completions
                   llm_auth_token: ${{ secrets.GROQ_TOKEN }}
@@ -399,6 +408,7 @@ jobs:
                   # thinking" in under a second, and the run reads as "provider
                   # or subtask request failed" with no clue which field did it.
                   llm_extra_body: "{}"
+                  ocr_version: "1.13.6"
                   # A ceiling, not a target: a normal PR of a few dozen
                   # source files never reaches it. Past it the action stops
                   # dispatching, publishes what it already has and exits 0,
@@ -487,7 +497,8 @@ jobs:
             - id: review
               continue-on-error: true
               if: steps.live.outputs.open == 'true'
-              uses: alibaba/open-code-review@main
+              # v1.13.6, with ocr_version below; see the header before moving it.
+              uses: alibaba/open-code-review@891df1b63f380845d882a289a67a6e36c331120c
               with:
                   llm_url: https://api.openai.com/v1/chat/completions
                   llm_auth_token: ${{ secrets.OPENAI_TOKEN }}
@@ -498,6 +509,7 @@ jobs:
                   # thinking" in under a second, and the run reads as "provider
                   # or subtask request failed" with no clue which field did it.
                   llm_extra_body: "{}"
+                  ocr_version: "1.13.6"
                   # A ceiling, not a target: a normal PR of a few dozen
                   # source files never reaches it. Past it the action stops
                   # dispatching, publishes what it already has and exits 0,
