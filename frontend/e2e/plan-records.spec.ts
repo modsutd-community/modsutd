@@ -195,10 +195,20 @@ test.describe('plan + records', () => {
   // Rows are keyed by position and the score box keeps its own text, so after
   // a row goes, the box that moves into its slot must show its own row's score
   // and not the deleted row's. Blurring a box that showed the wrong number
-  // saved it onto the row beside it. 01.101's rubric has Quiz-1 and Quiz-2 as
-  // rows 2 and 3, both out of 20.
+  // saved it onto the row beside it. The rows come from /data for the reason
+  // the header gives: the heaviest row and the one above it, so removing the
+  // one above shifts the heaviest up a slot whatever SUTD calls either.
   test('removing a component leaves every other score on its own row', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'hover cards are the desktop affordance; mobile long-presses the same card');
+
+    const rows = (await officialRecord('01_101')).grading.components;
+    const [heaviest] = heaviestTwo(rows);
+    const at = rows.indexOf(heaviest);
+    if (at < 1) throw new Error("01.101's heaviest row is first, so nothing above it can be removed");
+    const above = rows[at - 1];
+    // Different numbers, so a box showing the deleted row's score is visible.
+    const abovePts = 1;
+    const pts = heaviest.percentage / 2;
 
     const cat = page.locator('[data-panel="cat"]');
     const ins = page.locator('[data-panel="mod"]');
@@ -213,28 +223,36 @@ test.describe('plan + records', () => {
     await hoverUntil(tt.locator('[data-level="7"]').getByText('01.101'), tt.locator('[data-card]'));
 
     const card = tt.locator('[data-card]');
-    await card.getByLabel('Quiz-1 score for 01.101').fill('18');
-    const quiz2 = card.getByLabel('Quiz-2 score for 01.101');
-    await quiz2.fill('6');
+    await card.getByLabel(`${above.name} score for 01.101`, { exact: true }).fill(String(abovePts));
+    const moved = card.getByLabel(`${heaviest.name} score for 01.101`, { exact: true });
+    await moved.fill(String(pts));
 
     // Focus moves between controls INSIDE the card: a bare blur() sends it out
     // of the card, which arms the card to close under the next step.
-    await card.getByRole('button', { name: 'remove component Quiz-1' }).click();
-    await expect(card.getByLabel('component 2 name for 01.101')).toHaveValue('Quiz-2');
-    await expect(quiz2).toHaveValue('6');
+    const slot = card.getByLabel(`component ${at} name for 01.101`, { exact: true });
+    await card.getByLabel(`remove component ${above.name}`, { exact: true }).click();
+    await expect(slot).toHaveValue(heaviest.name);
+    await expect(moved).toHaveValue(String(pts));
 
     // Leaving the shifted box is what wrote the wrong score into the store.
-    await quiz2.click();
-    await card.getByLabel('component 2 name for 01.101').click();
+    await moved.click();
+    await slot.click();
     const stored = await page.evaluate(() => {
       const recs = JSON.parse(localStorage.getItem('modsutd.records.v1') ?? '{}');
-      return recs['01.101'].components.map((c: { name: string; score: number | null }) => [c.name, c.score]);
+      return recs['01.101'].components.map(
+        (c: {
+          name: string;
+          score: number | null;
+        }) => [c.name, c.score],
+      );
     });
-    expect(stored[1]).toEqual(['Quiz-2', 30]);
+    expect(stored[at - 1][0]).toBe(heaviest.name);
+    expect(stored[at - 1][1]).toBeCloseTo(50);
 
-    // The store keeps a percent, so a new max re-reads the points: 30% of 40.
-    await card.getByLabel('component 2 max for 01.101').fill('40');
-    await expect(quiz2).toHaveValue('12');
+    // The store keeps a percent, so a new max re-reads the points: half of
+    // twice the old max is the old max.
+    await card.getByLabel(`component ${at} max for 01.101`, { exact: true }).fill(String(heaviest.percentage * 2));
+    await expect(moved).toHaveValue(String(heaviest.percentage));
   });
 
   // The button says "download json" and sits on one cohort's tab. It used to
