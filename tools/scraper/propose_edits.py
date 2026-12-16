@@ -271,8 +271,12 @@ def record_name(code: str) -> str:
 # than it, so a title colon cannot be recognised from the record. Notes, URLs
 # and "(Term: 4)" carry them too. Taking any of those as the heading reads the
 # rows after it as listed under "Shaping Futures" and loses the hedge above.
-# So a colon is a heading only when its label holds a HEADING_WORDS entry, and
-# never inside an open parenthesis, where it belongs to one row's own note. The
+# So a colon is a heading only when its label holds a HEADING_WORDS entry as a
+# word ("score" is not "core", "Listening" is not "list"), and never inside a
+# parenthesis the label opens, where it belongs to one row's own note. Straight
+# after a row's code, the label is that row's title unless a heading word ends
+# it: "10.022 Modelling Uncertainty Electives:" is a heading, "02.300 Core
+# Studio: Making" is a title. A DISOWNING term heads a list wherever it sits. The
 # walk goes back colon by colon to the first that qualifies, so a newer
 # "Electives:" still beats an older hedged heading. "mandatory" is in the list
 # because minor-aai prints "Mandatory:" straight after "Strongly recommended:",
@@ -289,12 +293,19 @@ def record_name(code: str) -> str:
 # kept; that predates the heading rule. With no cap, a heading without a colon
 # ("Electives 02.176") after a hedged heading anywhere earlier on the page is
 # not seen, and its rows are refused. A heading whose word is not in the list
-# falls back to an older heading the same way. All three refuse a real row
-# rather than accept a wrong one.
+# falls back to an older heading the same way. Those refuse a real row. The
+# 60-char lead-in window, read before any heading, also refuses a row under a
+# heading that follows a hedge too closely ("Recommended: see below Electives:").
+# One shape accepts a wrong row: a "(" the page never closes, before a hedged
+# heading, hides that heading's colon. No live page has any of these.
 HEADING_LABEL_CHARS = 120
 HEADING_WORDS = ("elective", "core", "required", "requirement", "following", "choose",
                  "mandatory", "compulsory", "option", "group", "basket", "track",
                  "list") + DISOWNING
+
+
+_WORD = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in HEADING_WORDS) + r")(?:s|es|ed)?\b")
+_ENDS = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in HEADING_WORDS) + r")(?:s|es|ed)?\s*(?:\([^()]*\))?\s*$")
 
 
 def _label(before: str, colon: int) -> str:
@@ -305,14 +316,22 @@ def _label(before: str, colon: int) -> str:
     return label.rsplit(". ", 1)[-1]
 
 
+def _after_row(before: str, colon: int, label: str) -> bool:
+    head = before[:colon - len(label)]
+    return bool(ANY_CODE.search(head[-12:]))
+
+
 def heading_of(before: str) -> str:
     """The label of the nearest heading colon in `before`, or ''."""
     colon = before.rfind(":")
     while colon >= 0:
-        upto = before[:colon]
         label = _label(before, colon)
-        if upto.rfind("(") <= upto.rfind(")") and any(w in label for w in HEADING_WORDS):
-            return label
+        opened = label.count("(") > label.count(")")
+        if not opened:
+            if any(t in label for t in DISOWNING):
+                return label
+            if _WORD.search(label) and (not _after_row(before, colon, label) or _ENDS.search(label)):
+                return label
         colon = before.rfind(":", 0, colon)
     return ""
 
@@ -1012,6 +1031,13 @@ SELF_CHECK_MINORS: list[tuple[dict, list[str]]] = [
      ["02.176"]),
     # minor-aai: "Mandatory:" after "Strongly recommended:" is a heading
     ({"minor": "_man", "requirement": 0, "add": ["40.002"], "quote": "40.002 Optimisation"}, ["40.002"]),
+    ({"minor": "_t_core", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_t_elec", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_t_list", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_t_nc", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_score", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_nest", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
 ]
 PAGES_HEADED = {
     "_pre": "Prerequisites: 10.020 Data Driven World 10.022 Modelling Uncertainty "
@@ -1048,6 +1074,14 @@ PAGES_HEADED = {
     "_two": "Strongly recommended: 02.167HT Special Topic: Fashion: East and West "
             "02.176 Collective Behavior",
     "_man": "Strongly recommended: 10.020 Data Driven World Mandatory: 40.002 Optimisation",
+    "_t_core": "Strongly recommended: 02.300 Core Studio: Making 02.176 Collective Behavior",
+    "_t_elec": "Strongly recommended: 02.301 Elective Topics in History: Empire 02.176 Collective Behavior",
+    "_t_list": "Strongly recommended: 02.304 Listening: Sound Studies 02.176 Collective Behavior",
+    "_t_nc": "The following do not count towards the minor: 02.302 Group Dynamics: Teams at Work "
+             "02.176 Collective Behavior",
+    "_score": "Strongly recommended: 10.020 Data Driven World. Minimum score: 70 02.176 Collective Behavior",
+    "_nest": "Electives: 02.176 Collective Behavior (prerequisite (or equivalent): 02.001) "
+             "02.217 Gender Sexuality and Society",
 }
 PAGE_H = ("Prerequisite: 10.022 Modelling Uncertainty Strongly recommended: 10.020 Data Driven "
           "World Mandatory: 40.002 Optimisation Students are strongly encouraged to take 10.020 "
