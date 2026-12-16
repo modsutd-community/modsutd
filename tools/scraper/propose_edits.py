@@ -255,51 +255,49 @@ ANY_CODE = re.compile(r"\b\d{2}\.\d{3}")
 # phrase would become grounds for clearing one (validate_clear reads HEDGES).
 DISOWNING = HEDGES + ("prerequisite", "not count")
 
-# THE HEADING A CODE IS LISTED UNDER. Cutting the look-back at the previous
-# code is what lets a table's second row through, and it also cuts off the
-# heading both rows sit under: in "Prerequisites: 10.020 Data Driven World
-# 10.022 Modelling Uncertainty" the window for 10.022 is "Data Driven World".
-# So the page is also read back to the nearest colon, and the label in front of
-# it is judged. The NEAREST colon, so a newer "Electives:" between the code and
-# an older hedged heading wins. The label is at most HEADING_LABEL_CHARS and is
-# cut at a code or a sentence end inside it, so the tail of the previous row or
-# sentence is not read as the heading.
-# There is no limit on how far back: a hedged or "do not count" list can be any
-# length, and a cap shorter than the list accepts every row past it.
-HEADING_LABEL_CHARS = 40
-# A colon inside a mod's title ("02.140TS Shaping Futures: Innovation, Work and
-# Society") is not a heading, or every row after it would be read as listed
-# under "Shaping Futures" and the hedge above the list lost. A colon is taken
-# as a title's when a code sits within TITLE_COLON_CHARS before it (and after
-# the previous colon or sentence end) and that mod's record title has a colon
-# or there is no record. A code whose title has none cannot own the colon, which
-# is what keeps "10.022 Modelling Uncertainty Electives:" a heading. The page's
-# wording of a title drifts from the record's ("Attention Economics" for
-# "Attention Economies"), so the title is not matched word for word.
-TITLE_COLON_CHARS = 80
-
-
 def record_name(code: str) -> str:
     return str(load_record(code).get("name") or "")
 
 
-def title_colon(upto: str, names) -> bool:
-    seg = upto[-TITLE_COLON_CHARS:]
-    seg = seg[seg.rfind(":") + 1:].rsplit(". ", 1)[-1]
-    found = list(ANY_CODE.finditer(seg))
-    if not found:
-        return False
-    name = names(found[-1].group(0))
-    return not name or ":" in name
+# THE HEADING A CODE IS LISTED UNDER. Cutting the look-back at the previous
+# code is what lets a table's second row through, and it also cuts off the
+# heading both rows sit under: in "Prerequisites: 10.020 Data Driven World
+# 10.022 Modelling Uncertainty" the window for 10.022 is "Data Driven World".
+# So the page is also read back for the heading, and its label is judged.
+#
+# Most colons on these pages are not headings. Titles carry them ("Shaping
+# Futures: Innovation, Work and Society", "Special Topic: Fashion: East and
+# West"), and a page prints a title shorter than the record or with more colons
+# than it, so a title colon cannot be recognised from the record. Notes, URLs
+# and "(Term: 4)" carry them too. Taking any of those as the heading reads the
+# rows after it as listed under "Shaping Futures" and loses the hedge above.
+# So a colon is a heading only when its label holds a HEADING_WORDS entry, and
+# never inside an open parenthesis, where it belongs to one row's own note. The
+# walk goes back colon by colon to the first that qualifies, so a newer
+# "Electives:" still beats an older hedged heading. "mandatory" is in the list
+# because minor-aai prints "Mandatory:" straight after "Strongly recommended:",
+# and without it the mandatory mods read as recommended and are refused.
+#
+# The label is at most HEADING_LABEL_CHARS, cut at the last code and the last
+# sentence end inside it, so the previous row's title or sentence is not read
+# as the heading. There is no limit on how far back the walk goes: a hedged or
+# "do not count" list can be any length, and a cap shorter than the list
+# accepts every row past it.
+#
+# Known limits. A hedge in brackets AFTER a row, "02.176 Collective Behavior
+# (recommended) 02.217", is read before 02.217 and refuses it while 02.176 is
+# kept; that predates the heading rule. With no cap, a heading without a colon
+# ("Electives 02.176") after a hedged heading anywhere earlier on the page is
+# not seen, and its rows are refused. A heading whose word is not in the list
+# falls back to an older heading the same way. All three refuse a real row
+# rather than accept a wrong one.
+HEADING_LABEL_CHARS = 120
+HEADING_WORDS = ("elective", "core", "required", "requirement", "following", "choose",
+                 "mandatory", "compulsory", "option", "group", "basket", "track",
+                 "list") + DISOWNING
 
 
-def heading_of(before: str, names=record_name) -> str:
-    """The label of the nearest `Label:` heading at the end of `before`."""
-    colon = before.rfind(":")
-    while colon >= 0 and title_colon(before[:colon], names):
-        colon = before.rfind(":", 0, colon)
-    if colon < 0:
-        return ""
+def _label(before: str, colon: int) -> str:
     label = before[max(0, colon - HEADING_LABEL_CHARS): colon]
     prior = list(ANY_CODE.finditer(label))
     if prior:
@@ -307,7 +305,19 @@ def heading_of(before: str, names=record_name) -> str:
     return label.rsplit(". ", 1)[-1]
 
 
-def lead_in(page: str, quote: str, code: str, names=record_name) -> str:
+def heading_of(before: str) -> str:
+    """The label of the nearest heading colon in `before`, or ''."""
+    colon = before.rfind(":")
+    while colon >= 0:
+        upto = before[:colon]
+        label = _label(before, colon)
+        if upto.rfind("(") <= upto.rfind(")") and any(w in label for w in HEADING_WORDS):
+            return label
+        colon = before.rfind(":", 0, colon)
+    return ""
+
+
+def lead_in(page: str, quote: str, code: str) -> str:
     """Empty when nothing just before `code` on the page disowns it."""
     p, q, c = norm(page), norm(quote), code.lower()
     at, i = p.find(q), q.find(c)
@@ -320,7 +330,7 @@ def lead_in(page: str, quote: str, code: str, names=record_name) -> str:
     for term in DISOWNING:
         if term in window:
             return f"the page says {term!r} just before {code}"
-    label = heading_of(p[:at + i], names)
+    label = heading_of(p[:at + i])
     for term in DISOWNING:
         if term in label:
             return f"{code} is listed under {label.strip()!r}, which says {term!r}"
@@ -481,7 +491,7 @@ def validate_minor(edit: dict, by_id: dict, book_ids: dict, codes: set[str],
         elif norm(quote) not in norm(page):
             why = "quote is not in the page text this minor was reported with"
         else:
-            why = lead_in(page, quote, c, names)
+            why = lead_in(page, quote, c)
         if why:
             dropped.append((c, why))
         else:
@@ -980,6 +990,28 @@ SELF_CHECK_MINORS: list[tuple[dict, list[str]]] = [
     ({"minor": "_ttl", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, ["02.223"]),
     # A hedged list longer than any fixed look-back still disowns its last row.
     ({"minor": "_long", "requirement": 0, "add": ["02.223"], "quote": "02.223 Business ethics"}, []),
+    # A colon heads a list only when its label names one. Each page below has a
+    # colon that is not a heading sitting between a row and the heading above
+    # it: a title the page shortened, a note, a parenthesis, a URL, a title with
+    # two colons in it, a title whose record has none.
+    ({"minor": "_short", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_note", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, []),
+    ({"minor": "_term", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_url", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_two", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    ({"minor": "_rec_ttl", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"}, []),
+    # ...and a long heading is read whole, not from its last 40 characters
+    ({"minor": "_wordy", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, []),
+    # A row's own note in brackets is not the next row's heading
+    ({"minor": "_paren", "requirement": 0, "add": ["02.217"],
+      "quote": "02.217 Gender Sexuality and Society"}, ["02.217"]),
+    # A shortened title does not hide the real heading after it
+    ({"minor": "_short_ok", "requirement": 0, "add": ["02.176"], "quote": "02.176 Collective Behavior"},
+     ["02.176"]),
+    # minor-aai: "Mandatory:" after "Strongly recommended:" is a heading
+    ({"minor": "_man", "requirement": 0, "add": ["40.002"], "quote": "40.002 Optimisation"}, ["40.002"]),
 ]
 PAGES_HEADED = {
     "_pre": "Prerequisites: 10.020 Data Driven World 10.022 Modelling Uncertainty "
@@ -999,6 +1031,23 @@ PAGES_HEADED = {
              "02.113 The Laboratory of the Mind 02.115 Global Shakespeares 02.121 The Question "
              "of Being 02.132 Being and Time 02.135 The Question of Technology 02.136 Lyric "
              "Poetry 02.176 Collective Behavior 02.223 Business ethics",
+    "_short": "Electives: 02.140 Shaping Futures Strongly recommended: 10.020 Data Driven World "
+              "02.176 Collective Behavior",
+    "_note": "Strongly recommended: 02.176 Collective Behavior. Note: offered in Term 6 only "
+             "02.217 Gender Sexuality and Society",
+    "_term": "Strongly recommended: 10.020 Data Driven World (Term: 4) 02.176 Collective Behavior",
+    "_paren": "Electives: 02.176 Collective Behavior (prerequisite: 02.001) "
+              "02.217 Gender Sexuality and Society",
+    "_wordy": "Please note that these mods do not count toward fulfilment of the minor's "
+              "requirements: 02.176 Collective Behavior 02.217 Gender Sexuality and Society",
+    "_short_ok": "Strongly recommended: 02.140 Shaping Futures Electives: 02.176 Collective Behavior",
+    "_url": "Strongly recommended (see the HASS site for the full list of offerings this year, "
+            "https://hass.sutd.edu.sg): 02.176 Collective Behavior",
+    "_rec_ttl": "Strongly recommended: 02.223 Business Ethics: Theory and Practice "
+                "02.176 Collective Behavior",
+    "_two": "Strongly recommended: 02.167HT Special Topic: Fashion: East and West "
+            "02.176 Collective Behavior",
+    "_man": "Strongly recommended: 10.020 Data Driven World Mandatory: 40.002 Optimisation",
 }
 PAGE_H = ("Prerequisite: 10.022 Modelling Uncertainty Strongly recommended: 10.020 Data Driven "
           "World Mandatory: 40.002 Optimisation Students are strongly encouraged to take 10.020 "
@@ -1009,11 +1058,13 @@ PAGE_H = ("Prerequisite: 10.022 Modelling Uncertainty Strongly recommended: 10.0
 # The records' own titles as they stood, so a rename in /data cannot move a case.
 NAMES_H = {
     "02.140": "Shaping Futures: Innovation, Work and Society",
+    "02.167": "Fashion: East and West (Special Topics)",
     "02.174": "The Design of Digital Platforms", "02.176": "Collective Behavior",
     "02.217": "Gender, Sexuality and Society", "02.218": "Introduction to Psychology",
     "02.223": "Business Ethics", "10.020": "Data Driven World",
     "10.022": "Modelling Uncertainty",
     "10.028": "Introduction to Qualitative & Quantitative Research Methods",
+    "40.002": "Optimisation",
 }
 
 
