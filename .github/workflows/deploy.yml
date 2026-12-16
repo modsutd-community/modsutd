@@ -43,7 +43,7 @@ jobs:
         outputs:
             deploy: ${{ steps.check.outputs.deploy }}
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
               with:
                   fetch-depth: 0
                   # Pushes to main, so it must authenticate as the token's owner.
@@ -82,7 +82,7 @@ jobs:
         permissions:
             contents: write
         steps:
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
             # A Deploy Hook, not the CLI. `vercel pull` and `vercel build`
             # both resolve the token's user first, and a token scoped to a team
             # has none - /v2/user answers 404 and the CLI stops at "Could not

@@ -40,7 +40,7 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             # Ahead of the gate, because the gate is a script in the repo.
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
               with:
                   # Pushes to main, so it must authenticate as the token's owner.
                   # main's ruleset requires a reviewed pull request and its only

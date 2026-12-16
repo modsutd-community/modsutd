@@ -1,0 +1,20 @@
+{
+  "code": "40.303",
+  "name": "Nonlinear Optimisation",
+  "description": "This course provides an in-depth study of nonlinear optimisation, spanning smooth unconstrained optimisation, convex modelling, constrained optimisation, and large-scale methods used in machine learning. Students develop the mathematical foundations and computational skills needed to analyse and implement gradient, momentum, stochastic, preconditioned, and interior-point methods. The course connects classical concepts such as optimality conditions, convexity, duality, and Newton systems with automatic differentiation and modern adaptive optimisers. Emphasis is placed on selecting methods appropriate to problem structure, understanding convergence and computational trade-offs, and applying the methods to data science, engineering, and machine-learning problems.",
+  "credits": 12,
+  "department": "Engineering Systems and Design",
+  "pillar": "ESD",
+  "term": "7",
+  "prerequisites": [
+    "40.002"
+  ],
+  "corequisites": [],
+  "schedules": [],
+  "tags": [
+    "Term 7",
+    "Elective / Technical Elective",
+    "ESD"
+  ],
+  "sourceUrl": "https://www.sutd.edu.sg/course/40-303-nonlinear-optimisation/"
+}

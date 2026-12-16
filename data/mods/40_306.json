@@ -1,0 +1,21 @@
+{
+  "code": "40.306",
+  "name": "Applied Stochastic Processes",
+  "description": "This is a follow-up to the introduction course on Modelling Uncertainty and Probability and Statistics. Students learn advanced methods in stochastic modeling with a focus on business, engineering and financial math applications. Topics to be covered include renewal theory and martingales (discrete time). Time permitting other topics such as Brownian motion.",
+  "credits": 12,
+  "department": "Engineering Systems and Design",
+  "pillar": "ESD",
+  "term": "7",
+  "prerequisites": [
+    "40.017",
+    "10.022"
+  ],
+  "corequisites": [],
+  "schedules": [],
+  "tags": [
+    "Term 7",
+    "Elective / Technical Elective",
+    "ESD"
+  ],
+  "sourceUrl": "https://www.sutd.edu.sg/course/40-306-applied-stochastic-processes/"
+}

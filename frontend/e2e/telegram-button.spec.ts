@@ -8,11 +8,13 @@ import { modsWithSchedules } from './support/mods';
 const LIVE_TERM = { start: '2026-01-01', end: '2099-01-01' };
 
 async function stub(page: Page, codes: string[], registry: Record<string, unknown>) {
-  await page.route('**/data/term-window.json', (r) => r.fulfill({ json: LIVE_TERM }));
-  // A regex, not a glob: fetchAll reads the registry twice, the bundled copy
-  // and the one on main through raw.githubusercontent with a cache-busting
-  // query. A glob on the path matches only the first, and the real registry
-  // from main then leaks into a test that meant to supply its own.
+  // A regex, not a glob, for both files: fetchAll reads each twice, the
+  // bundled copy and the one on main through raw.githubusercontent with a
+  // cache-busting query. A glob on the path matches only the first, and the
+  // real file from main then leaks into a test that meant to supply its own.
+  // For the term window that is worse than wrong data: the copy on main wins
+  // the merge, so the test passed until the live term ended and then failed.
+  await page.route(/term-window\.json/, (r) => r.fulfill({ json: LIVE_TERM }));
   await page.route(/telegram-groups\.json/, (r) => r.fulfill({ json: registry }));
   await page.route(/data\/(mods|courses)\.json/, (r) => r.fulfill({
     json: modsWithSchedules(codes, [{
@@ -111,7 +113,7 @@ test.describe('telegram batch chat', () => {
   // is owed the explanation. The wait is the ~11s commit, NOT the deploy.
   test('a mod this browser contributed says its slots are still saving', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'same component in the mobile sheet');
-    await page.route('**/data/term-window.json', (r) => r.fulfill({ json: LIVE_TERM }));
+    await page.route(/term-window\.json/, (r) => r.fulfill({ json: LIVE_TERM }));
     await page.route(/telegram-groups\.json/, (r) => r.fulfill({ json: {} }));
     // main has not got the slots yet - that is the state under test, and
     // without this stub the probe would flip it straight to ready.
@@ -150,7 +152,6 @@ test.describe('telegram batch chat', () => {
   // end instead.
   test('waits even when no term window has been deployed yet', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'same component in the mobile sheet');
-    await page.route('**/data/term-window.json', (r) => r.fulfill({ json: {} }));
     await page.route(/term-window\.json/, (r) => r.fulfill({ json: {} }));
     await page.route(/telegram-groups\.json/, (r) => r.fulfill({ json: {} }));
 
@@ -179,7 +180,7 @@ test.describe('telegram batch chat', () => {
   // before the relay post, which is the only thing that records a mod here.
   test('a weekly paste promises no chat', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'same component in the mobile sheet');
-    await page.route('**/data/term-window.json', (r) => r.fulfill({ json: LIVE_TERM }));
+    await page.route(/term-window\.json/, (r) => r.fulfill({ json: LIVE_TERM }));
     await page.route(/telegram-groups\.json/, (r) => r.fulfill({ json: {} }));
     let posted = 0;
     await page.route('**/api/contribute', (r) => { posted += 1; return r.fulfill({ json: { ok: true } }); });

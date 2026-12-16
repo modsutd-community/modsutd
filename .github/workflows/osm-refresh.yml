@@ -33,14 +33,14 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             # Ahead of the gate, because the gate is a script in the repo.
-            - uses: actions/checkout@v4
+            - uses: actions/checkout@v7
 
             # cron cannot say "first Saturday"; tools/ci/first_saturday.py says
             # how this decides, and why it survives a late runner.
             - name: First Saturday of the month
               id: when
               run: python3 tools/ci/first_saturday.py --event "${{ github.event_name }}"
-            - uses: actions/setup-python@v5
+            - uses: actions/setup-python@v7
               if: steps.when.outputs.go == 'true'
               with:
                   python-version: "3.12"
@@ -103,7 +103,7 @@ jobs:
 
             - name: Open a pull request
               if: steps.diff.outputs.changed == 'true'
-              uses: peter-evans/create-pull-request@v6
+              uses: peter-evans/create-pull-request@v8
               with:
                   token: ${{ secrets.MODSUTD_BOT_TOKEN || secrets.GITHUB_TOKEN }}
                   branch: osm-refresh
