@@ -730,6 +730,23 @@ function ScoreInput({ value, max, ariaLabel, onCommit }: {
     return { pct: (n / max) * 100, asFraction: false };
   };
 
+  // The box holds its own text, so it has to notice when the stored score or
+  // the max moves under it. Rows are keyed by position: removing row 1 hands
+  // this box row 2's score while it still shows row 1's points, and the next
+  // blur would save those points onto row 2. A new max does the same, since
+  // the points shown were computed against the old one. Re-reading only when
+  // the text no longer means the stored percent leaves the user's own commit
+  // alone, so typing "13.33" is not rounded to "13.3" under the cursor.
+  const [seen, setSeen] = useState({ value, max });
+  if (seen.value !== value || seen.max !== max) {
+    setSeen({ value, max });
+    const p = parse(text);
+    if (p === 'bad' || p.pct !== value) {
+      setText(value === null ? '' : fmtPts((value * max) / 100));
+      setBad(false);
+    }
+  }
+
   const settle = (raw: string) => {
     const p = parse(raw);
     if (p === 'bad') {
