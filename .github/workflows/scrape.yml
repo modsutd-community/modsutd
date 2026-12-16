@@ -26,19 +26,17 @@ jobs:
         runs-on: ubuntu-latest
         timeout-minutes: 15
         steps:
-            # cron cannot say "first Saturday", so workaround. A manual run is
-            # let through on any day: it is how a rename_cap is used, and an
+            # Ahead of the gate, because the gate is a script in the repo. A
+            # weekly shallow clone is the price of judging the slot in one place.
+            - uses: actions/checkout@v7
+
+            # cron cannot say "first Saturday"; tools/ci/first_saturday.py says
+            # how this decides, and why it survives a late runner. A manual run
+            # is let through on any day: it is how a rename_cap is used, and an
             # input that only works one week a month is not one anybody can act on.
             - name: First Saturday of the month
               id: when
-              run: |
-                  d=$(TZ=Asia/Singapore date +%d)
-                  if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$((10#$d))" -le 7 ]; then
-                    echo "go=true" >> "$GITHUB_OUTPUT"
-                  else
-                    echo "go=false" >> "$GITHUB_OUTPUT"
-                    echo "Not the first Saturday in Singapore ($d) - nothing to do." >> "$GITHUB_STEP_SUMMARY"
-                  fi
+              run: python3 tools/ci/first_saturday.py --event "${{ github.event_name }}" --dispatch-any-day
 
             # Checked BEFORE the refresh, not after. main's ruleset only lets
             # the admin role bypass, so create-pull-request cannot open this PR
@@ -53,9 +51,6 @@ jobs:
                     echo "MODSUTD_BOT_TOKEN is not set. .env.example says what it is and where it goes." >&2
                     exit 1
                   fi
-
-            - uses: actions/checkout@v7
-              if: steps.when.outputs.go == 'true'
 
             - uses: actions/setup-python@v7
               if: steps.when.outputs.go == 'true'
