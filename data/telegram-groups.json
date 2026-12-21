@@ -172,6 +172,7 @@
     "created": "2026-09",
     "createdDay": "2026-09-13",
     "expires": "2026-12-19",
+    "left": true,
     "linkEnc": "v1:xF83QIA+PfFo1gWJ:I5G3KTsnH57oTL0h8jOxWfpyacP3sS8adZxVh2aAHP/Ng5Xz8vpKgqfAajYDhg==",
     "title": "30.114 Advanced Feedback and Control Sep'26"
   },
@@ -180,6 +181,7 @@
     "created": "2026-09",
     "createdDay": "2026-09-13",
     "expires": "2026-12-19",
+    "left": true,
     "linkEnc": "v1:R/0YGrFSBpMeCWq6:TZIllGev9N5JnAjwG+ll1IQ/G4BDK3p5eGFOfJ3rwQLWg4JANe9i/5LHlSwN/A==",
     "title": "30.119 Intelligent Robotics Sep'26"
   },
@@ -219,6 +221,7 @@
     "created": "2026-09",
     "createdDay": "2026-09-13",
     "expires": "2026-12-19",
+    "left": true,
     "linkEnc": "v1:3Ze25OO12+hKXkCy:c3+qCu+0m7fH6PXmtx9EYWOYWeP33o5mstWlBQlblR2LuIYHBXA+oQRNJLHLkg==",
     "title": "30.303 Industry 4.0 & 3D Printing Sep'26"
   },
@@ -275,6 +278,7 @@
     "created": "2026-09",
     "createdDay": "2026-09-13",
     "expires": "2026-12-19",
+    "left": true,
     "linkEnc": "v1:bBr6Iq2mZPY3bDNU:HqsPk/IJarKndxYizrxgqyQJvXrgM7+Z8yWaxxW/LSgplWzEJ8FKBmp/WsE2Ug==",
     "title": "40.321 Airport Systems Modelling and Simulation Sep'26"
   },
@@ -382,6 +386,7 @@
     "created": "2026-09",
     "createdDay": "2026-09-13",
     "expires": "2026-12-19",
+    "left": true,
     "linkEnc": "v1:FQ0M/HO0iriAsG/n:2g3CyD49whpL838kOPenpnZSEUwmfnuwddc+t8/Xlc4gJFuqq3ODdtPy/DMb5w==",
     "title": "50.052 Extended Reality Sep'26"
   },
