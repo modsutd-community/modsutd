@@ -138,6 +138,24 @@ def required(minor: dict) -> set[str]:
     return out
 
 
+def index_row(pub: dict[str, str], known: dict, ignored: dict) -> dict:
+    """What SUTD's own index says, for the report that reads the JSON.
+
+    An empty `pub` means the index was not read, so it says nothing about any
+    record. Comparing against it anyway lists every minor as dropped.
+    """
+    return {
+        "id": "_index",
+        "url": INDEX,
+        "status": "index",
+        "published": len(pub),
+        "ignored": sorted(u for u in pub if u in ignored),
+        "unknown": [{"url": u, "title": t} for u, t in sorted(pub.items())
+                    if u not in known and u not in ignored],
+        "unlinked": [i for u, i in sorted(known.items()) if u and u not in pub] if pub else [],
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json")
@@ -194,16 +212,7 @@ def main() -> int:
             print("  every published page has a record, and every record is published")
         print("")
 
-    rows.append({
-        "id": "_index",
-        "url": INDEX,
-        "status": "index",
-        "published": len(pub),
-        "ignored": sorted(u for u in pub if u in ignored),
-        "unknown": [{"url": u, "title": t} for u, t in sorted(pub.items())
-                    if u not in known and u not in ignored],
-        "unlinked": [i for u, i in sorted(known.items()) if u and u not in pub],
-    })
+    rows.append(index_row(pub, known, ignored))
     for m in minors:
         url = m.get("source") or m.get("url")
         row = {"id": m.get("id"), "name": m.get("name"), "url": url,

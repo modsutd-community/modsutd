@@ -21,7 +21,13 @@ single 2000-line script would make that one failure look like five.
 EVERY STEP IS ISOLATED. One SUTD page being redesigned must not stop the
 term dates being read, so a step that raises is recorded and the rest continue.
 The exit code is 1 only if EVERY step failed, which means the network or the
-environment rather than one page.
+environment rather than one page, or if SUTD's site is offline.
+
+OFFLINE STOPS THE RUN BEFORE IT STARTS. SUTD takes the whole site down for
+maintenance and answers every page with a 404. The report-only steps still
+finish against that, so the run would replace drift.md's real findings with a
+list of unreachable pages and open a pull request saying so. site_offline()
+asks first, and a non-zero exit is what makes the workflow skip the PR.
 
 WAVES, NOT A QUEUE. Most of the wall clock is waiting on sutd.edu.sg, so steps
 that touch different files run together. What forces an order is only ever a
@@ -80,6 +86,22 @@ CHANGES = SCRATCH / "changes.md"
 # no PR, which is the honest signal. A timestamp in here would open one every
 # month and teach the reviewer to skim.
 DRIFT = ROOT / "tools" / "scraper" / "reports" / "drift.md"
+
+# One page from each of three separate parts of the site, with text the real
+# page carries. All three have to be missing before the site counts as offline:
+# one gone is a redesign, which the steps report on and a reviewer has to see.
+# The text is there because a maintenance notice can be served with a 200. The
+# front page is not asked: it answers 200 with the notice while the rest 404s.
+SITE_PROBES = (
+    ("https://www.sutd.edu.sg/course-sitemap.xml", "<loc>"),
+    ("https://www.sutd.edu.sg/education/undergraduate/minors/",
+     "/education/undergraduate/"),
+    ("https://www.sutd.edu.sg/istd/education/undergraduate/specialisation-tracks/overview/",
+     "/education/undergraduate/"),
+)
+# The steps that read www.sutd.edu.sg. `--only canaries` has no use for a probe
+# of a host it never asks.
+READS_SITE = {"mods", "tracks", "minors", "terms", "cores", "prereqs"}
 
 # GitHub refuses a pull request body over this many characters, and
 # create-pull-request fails the job rather than trimming it.
@@ -193,6 +215,36 @@ class Step:
     out: str
     err: str
     secs: float
+
+
+def probe(url: str) -> tuple[int, str]:
+    """(status, body), straight from the network.
+
+    Not through sources/_http.py: its disk cache would answer for a site that
+    is down.
+    """
+    import httpx
+
+    resp = httpx.get(url, follow_redirects=True, timeout=20.0,
+                     headers={"User-Agent": "modsutd-scraper/0.1 "
+                              "(+https://github.com/modsutd-community/modsutd)"})
+    return resp.status_code, resp.text
+
+
+def site_offline(fetch=probe) -> list[str]:
+    """Why each probe failed, when every one did. Empty means carry on."""
+    why: list[str] = []
+    for url, marker in SITE_PROBES:
+        try:
+            status, body = fetch(url)
+        except Exception as exc:  # noqa: BLE001
+            why.append(f"{url} -> {type(exc).__name__}")
+            continue
+        if status == 200 and marker in body:
+            return []
+        why.append(f"{url} -> HTTP {status}"
+                   + (", without the page's own content" if status == 200 else ""))
+    return why
 
 
 def accepts(script: str, flag: str) -> bool:
@@ -1127,6 +1179,26 @@ def self_check() -> int:
           0 <= with_review.find("`02.146` kept at term 7") < with_review.find("## Checked and fine")
           and "### Renames" not in with_review, with_review[:900])
 
+    def boom(url: str) -> tuple[int, str]:
+        raise OSError("no route")
+
+    first = SITE_PROBES[0][0]
+    check("every page a 404 is an offline site",
+          len(site_offline(lambda u: (404, ""))) == len(SITE_PROBES))
+    check("a maintenance notice served with a 200 is an offline site",
+          len(site_offline(lambda u: (200, "not available until"))) == len(SITE_PROBES))
+    check("no connection is an offline site", len(site_offline(boom)) == len(SITE_PROBES))
+    check("one page gone is a redesign, and the run goes on",
+          site_offline(lambda u: (404, "") if u == first
+                       else (200, "/education/undergraduate/")) == [])
+
+    from gather_minors import index_row
+    known = {"https://x/a": "minor-a", "https://x/b": "minor-b"}
+    check("an index that was not read drops no minor",
+          index_row({}, known, {})["unlinked"] == [])
+    check("an index that was read still names the minor it lacks",
+          index_row({"https://x/a": "A"}, known, {})["unlinked"] == ["minor-b"])
+
     print(f"{total - bad}/{total} mods_refresh cases ok")
     return 1 if bad else 0
 
@@ -1163,6 +1235,19 @@ def main() -> int:
     if wanted - {n for n, _, _ in STEPS}:
         print(f"unknown step(s): {sorted(wanted - {n for n, _, _ in STEPS})}", file=sys.stderr)
         return 2
+
+    if any(n in READS_SITE for n, _, _ in steps):
+        why = site_offline()
+        if why:
+            # ::error:: puts it on the run's own page, and the address of the
+            # notice is where the return date is.
+            print("::error::www.sutd.edu.sg is offline, so nothing was refreshed and no pull "
+                  "request opens. Read https://www.sutd.edu.sg/ for when it is back, then run "
+                  "this workflow by hand. If the site is up, its addresses moved: update "
+                  "SITE_PROBES in mods_refresh.py.", file=sys.stderr)
+            for line in why:
+                print(f"  {line}", file=sys.stderr)
+            return 1
 
     by_name = {n: (list(argv), what) for n, argv, what in steps}
     if "mods" in by_name:

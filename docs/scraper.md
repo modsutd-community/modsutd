@@ -91,6 +91,7 @@ exist and in what order is `agents/llm.py`, and the tokens are in
 | Symptom                          | Likely cause                                         | Fix                                                           |
 | -------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------- |
 | `0 mods scraped` from a source   | SUTD changed the page layout                         | Update the CSS selectors in `tools/scraper/sources/<name>.py` |
+| `www.sutd.edu.sg is offline`     | SUTD took the site down                              | Run `scrape.yml` by hand once it is back                      |
 | `403 Forbidden` from a corp page | IP blocked or login wall                             | Wait and retry off-peak; the scraper never wipes on empty     |
 | Some fields empty                | New field on the SUTD page that we don't extract yet | Add a parser branch + matching field in `frontend/src/types`  |
 | PR is huge                       | Multiple sources changed at once                     | Bisect - run `mods_refresh.py --only <one step>` at a time    |
@@ -110,6 +111,11 @@ admin role bypass, so the default token cannot open that PR, and the old
 fallback meant finding that out after 389 pages had been read and thrown
 away. It is a fine-grained PAT with `contents: write` and
 `pull-requests: write`.
+
+When www.sutd.edu.sg is offline the run stops before its first step, goes red
+and opens no PR. Offline means every page in `SITE_PROBES` (`mods_refresh.py`)
+is missing; one missing page is a redesign and the run carries on. Nothing
+retries it, so run the workflow by hand once the site is back.
 
 The report-only steps have a tracked artefact of their own,
 `tools/scraper/reports/drift.md`, because a run that changes no file opens no
